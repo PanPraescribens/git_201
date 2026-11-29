@@ -15,11 +15,18 @@ TD_SHARE="${TD_SHARE:-$HOME/.local/share/td-git201}"
 
 # Échap ANSI, pour les prompts bien visibles
 TD_E=$'\033'
+# Triangle du menu flèches — FE0E force la présentation TEXTE (jamais emoji)
+TD_TRI=$'\u25B6\uFE0E'
+# « Entrée » et « fin de ligne » tels que posés par read -n en mode brut
+TD_CR=$'\r'
+TD_LF=$'\n'
 
 _td_usage() {
   cat << 'USAGE'
-td                 — menu interactif (liste vos exercices)
-td go <numéro>     — va dans l'exercice n°X de la whitelist (td go = liste)
+td                 — LE menu : tout est dedans (exercices par séance,
+                     liste de tâches, aide…). Flèches ↑/↓ (ou j/k) pour
+                     bouger, Entrée pour valider, chiffres = choix direct
+td go <numéro>     — va dans l'exercice n°X de la whitelist (accès direct)
 td todo [numéro]   — « que dois-je faire ? » (numéro = un autre exercice)
 td check           — où suis-je ? (dépôt git ? branche ? modifs en cours ?)
 td help            — cette aide
@@ -48,6 +55,42 @@ _td_pretty() {
       ;;
     *) echo "$b" ;;
   esac
+}
+
+# Exercice courant : la racine courante est UN dossier d'exercice du workspace ?
+_td_current() {
+  local rel
+  case "$PWD" in
+    "$TD_HOME"/*) ;;
+    *) return 1 ;;
+  esac
+  rel="${PWD#"$TD_HOME"/}"
+  case "$rel" in */*) return 1 ;; esac
+  _td_is_exercise "$rel" || return 1
+  printf '%s' "$rel"
+}
+
+# Items de menu groupés par séance : « --- Séance N --- » est émis avant le
+# premier exercice de chaque groupe ; les noms hors convention vont sous
+# « --- Autre --- ». Lit les noms d'exercices en arguments, écrit les items
+# (une ligne chacun) sur stdout ; les lignes commençant par « - » seront
+# NON sélectionnables pour td_menu_fleches.
+_td_sections() {
+  local ex p prev=""
+  for ex in "$@"; do
+    case "$ex" in
+      [0-9][0-9]_*) p="${ex%%_*}" ;;
+      *)            p="" ;;
+    esac
+    if [ "$p" != "$prev" ]; then
+      case "$p" in
+        [0-9][0-9]) printf -- '--- Séance %d ---\n' "$(( 10#$p ))" ;;
+        *)          printf -- '--- Autre ---\n' ;;
+      esac
+      prev="$p"
+    fi
+    _td_pretty "$ex"
+  done
 }
 
 # Où suis-je ? Dépôt, branche, modifs en attente, et garde-fous :
@@ -187,24 +230,38 @@ td_todo() {
     return
   fi
   echo "De quel exercice voulez-vous les tâches ?"
-  PS3="${TD_E}[1;33m👉 Tapez un numéro (q = annuler) : ${TD_E}[0m"
-  select c in "${dirs[@]}" "Annuler"; do
-    case "$REPLY" in
-      q|Q) return ;;
-    esac
-    case "$c" in
-      "Annuler")   return ;;
-      "")          echo "Choix invalide." ;;
-      *)
-    if [ -f "$TD_SHARE/taches/$c.md" ]; then
-      _md_ansi "$TD_SHARE/taches/$c.md"
-    else
-      echo "Pas de liste de tâches pour $c."
-    fi
-    return
-    ;;
-    esac
-  done
+  local -a items=()
+  local ex sel c j
+  while IFS= read -r ex; do items+=("$ex"); done < <(_td_sections "${dirs[@]}")
+  if [ -t 0 ]; then
+    items+=("Annuler")
+    td_menu_fleches "${items[@]}"
+    sel=$TD_MENU_SEL
+    if [ "$sel" -lt 0 ]; then return ; fi
+    c=0
+    for (( j=0; j<sel; j++ )); do
+      case "${items[$j]}" in -*) ;; *) c=$((c+1)) ;; esac
+    done
+    if [ "$c" -eq "${#dirs[@]}" ]; then return ; fi   # « Annuler »
+    ex=${dirs[$c]}
+  else
+    PS3="${TD_E}[1;33m👉 Tapez un numéro (q = annuler) : ${TD_E}[0m"
+    select c in "${dirs[@]}" "Annuler"; do
+      case "$REPLY" in
+        q|Q) return ;;
+      esac
+      case "$c" in
+        "") echo "Choix invalide." ;;
+        "Annuler") return ;;
+        *)  ex="$c" ; break ;;
+      esac
+    done
+  fi
+  if [ -f "$TD_SHARE/taches/$ex.md" ]; then
+    _md_ansi "$TD_SHARE/taches/$ex.md"
+  else
+    echo "Pas de liste de tâches pour $ex."
+  fi
 }
 
 # Liste des exercices connus : ceux qui ont une liste de tâches installée,
@@ -227,14 +284,19 @@ _td_known() {
 # une ligne « <!-- source: 01_01 --> » = td go copie le repo 01_01 dans le nouvel exercice.
 # (Conservé pour compat, mais la méthode préférée est un script de mise en place.)
 _td_seed() {
-  local ex="$1" f="$TD_SHARE/taches/$ex.md"
+  local ex="$1" f
+  f="$TD_SHARE/taches/$ex.md"   # à part : cf. piège du local une ligne (_td_open)
   [ -f "$f" ] || return 0
   sed -n 's/^<!-- source: *\([^ >]*\).*$/\1/p' "$f" | head -1
 }
 
 # Ouvre un exercice par son nom : le crée si besoin, y entre, fait le point.
 _td_open() {
-  local ex="$1" d="$TD_HOME/$ex" setup
+  # PIEGE bash : dans un « local a=x b=$a » d'une seule ligne, TOUTES les
+  # valeurs se développent AVANT les affectations → d voyait ex encore vide
+  # (cd tombait dans la racine du workspace, pas dans l'exercice).
+  local ex="$1" setup d
+  d="$TD_HOME/$ex"
   if [ ! -d "$d" ]; then
     mkdir -p "$d" && echo "Exercice créé : $d"
     # Liste de tâches d'abord : le script de mise en place peut s'en servir (git add A_FAIRE.md)
@@ -289,27 +351,155 @@ td_go() {
   _td_open "$ex"
 }
 
-# Menu interactif
+# Menu navigable aux touches (« menu flèches »).
+# Les items commençant par « - » sont des SÉPARATEURS d'affichage (têtes de
+# séance) : sans numéro, sans triangle, sautés par la navigation.
+# Les items sélectionnables sont numérotés ; l'item ACTIF affiche ▶︎ À LA
+# PLACE de son numéro, en jaune gras.
+# ↑/↓ ou j/k = bouger · Entrée = valider · 1-9 = choix direct · q = quitter.
+# Échap seule est ignorée volontairement : piège à Alt+touche et octets perdus.
+# Rend via TD_MENU_SEL l'INDEX DANS ITEMS du choix (jamais un séparateur),
+# ou -1 si quitter. Départ du curseur : TD_MENU_INIT (rang parmi les
+# sélectionnables, base 0) ; régler td_menu avant l'appel.
+td_menu_fleches() {
+  local -a items=("$@") pos=()
+  local i np key seq d w s ns
+  for (( i=0; i<${#items[@]}; i++ )); do
+    case "${items[$i]}" in -*) ;; *) pos+=("$i") ;; esac
+  done
+  ns=${#pos[@]}
+  TD_MENU_SEL=-1
+  (( ns == 0 )) && return 0
+  s=0
+  case "${TD_MENU_INIT:-}" in
+    ''|*[!0-9]*) : ;;
+    *) (( TD_MENU_INIT < ns )) && s=$TD_MENU_INIT ;;
+  esac
+  w=${#ns}
+  printf '%s' "${TD_E}[?25l"    # curseur masqué — restauré à CHAQUE sortie,
+  while true; do                # JAMAIS de trap EXIT : td.sh est SOURCÉ
+    np=0
+    for (( i=0; i<${#items[@]}; i++ )); do
+      case "${items[$i]}" in
+        -*)  printf '%*s%s%s%s\n' "$(( w + 2 ))" "" "${TD_E}[2;36m" "${items[$i]}" "${TD_E}[0m" ;;
+        *)
+          if (( np == s )); then
+            printf '%*s%s%s %s%s\n' "$w" "" "${TD_E}[1;33m" "$TD_TRI" "${items[$i]}" "${TD_E}[0m"
+          else
+            printf '%*d  %s\n' "$w" "$(( np + 1 ))" "${items[$i]}"
+          fi
+          np=$(( np + 1 ))
+          ;;
+      esac
+    done
+    printf '%s' "${TD_E}[${i}A"           # redraw sur place (i = toutes lignes)
+    if ! IFS= read -rsn1 key; then break; fi
+    case "$key" in
+      $TD_E)
+        # flèche = 3e octet après ESC + (« [ » ou « O »), lu d'un bloc
+        if IFS= read -rsn2 -t 0.1 seq; then
+          case "$seq" in
+            '[A'|'OA') s=$(( (s + ns - 1) % ns )) ;;
+            '[B'|'OB') s=$(( (s + 1) % ns )) ;;
+          esac
+        fi
+        ;;                                # Échap seul : rien
+      "$TD_CR"|"$TD_LF") TD_MENU_SEL=${pos[$s]} ; break ;;
+      [1-9])
+        d=$(( key - 1 ))
+        if (( d < ns )); then TD_MENU_SEL=${pos[$d]} ; break ; fi
+        ;;
+      j) s=$(( (s + 1) % ns )) ;;
+      k) s=$(( (s + ns - 1) % ns )) ;;
+      q|Q) break ;;
+    esac
+  done
+  # curseur, attributs, retour col 0, efface le menu sous le curseur
+  printf '%s' "${TD_E}[?25h${TD_E}[0m${TD_CR}${TD_E}[J"
+}
+
+# Menu interactif — flèches si terminal, sinon le vieux menu numéroté.
+# « td » depuis n'importe où : exercices groupés par séance, liste de tâches,
+# aide, quitter — tout est dans le menu. Dans un exercice, td le détecte
+# (ligne d'en-tête) et présélectionne « Que dois-je faire ? » : Entrée =
+# la liste de tâches de l'exercice courant s'affiche.
 td_menu() {
-  echo "=== TD Git 201 — workspace : $TD_HOME ==="
-  local dirs=() labels=() d
-  while IFS= read -r d; do dirs+=("$d"); labels+=("$(_td_pretty "$d")"); done < <(_td_list)
-  if [ ${#dirs[@]} -eq 0 ]; then
+  local cur anykey sel ex i j c
+  local -a known=() labels=() items=() flat=()
+  while IFS= read -r ex; do
+    known+=("$ex")
+    labels+=("$(_td_pretty "$ex")")
+  done < <(_td_known)
+  if [ ${#known[@]} -eq 0 ]; then
     echo "Aucun exercice pour l'instant."
     echo "Créez le premier avec : td go 1"
     return
   fi
-  PS3="${TD_E}[1;33m👉 Tapez un numéro (q = quitter) : ${TD_E}[0m"
-  select c in "${labels[@]}" "Que dois-je faire ?" "Où suis-je ?"; do
-    case "$REPLY" in
-      q|Q) echo "Au revoir !"; break ;;
-    esac
-    case "$c" in
-      "Où suis-je ?")        td_check ;;
+  while IFS= read -r ex; do items+=("$ex"); done < <(_td_sections "${known[@]}")
+  items+=("Que dois-je faire ?" "Où suis-je ?" "Aide" "Quitter")
+  flat=("${labels[@]}" "Que dois-je faire ?" "Où suis-je ?" "Aide" "Quitter")
+
+  cur=$(_td_current 2>/dev/null) || cur=""
+  TD_MENU_INIT=0                  # défaut : premier exercice
+  if [ -n "$cur" ]; then
+    for (( i=0; i<${#items[@]}; i++ )); do
+      [ "${items[$i]}" = "Que dois-je faire ?" ] || continue
+      c=0
+      for (( j=0; j<i; j++ )); do
+        case "${items[$j]}" in -*) ;; *) c=$((c+1)) ;; esac
+      done
+      TD_MENU_INIT=$c             # dans un exercice : « Que dois-je faire ? »
+      break
+    done
+  fi
+
+  if [ ! -t 0 ]; then
+    # sans terminal (pipe, redirection…) : le menu numéroté historique
+    PS3="${TD_E}[1;33m👉 Tapez un numéro (q = quitter) : ${TD_E}[0m"
+    select c in "${flat[@]}"; do
+      case "$REPLY" in
+        q|Q) echo "Au revoir !" ; return ;;
+      esac
+      case "$c" in
+        "Où suis-je ?")        td_check ;;
+        "Que dois-je faire ?") td_todo ;;
+        "Aide")                _td_usage ;;
+        "Quitter")             echo "Au revoir !" ; return ;;
+        "")                    echo "Choix invalide." ;;
+        *)                     _td_open "${known[$((REPLY-1))]}" ; return ;;
+      esac
+    done
+    return
+  fi
+
+  while true; do
+    clear
+    echo "=== TD Git 201 — workspace : $TD_HOME ==="
+    if [ -n "$cur" ]; then
+      printf '    %svous êtes dans : %s%s\n' "${TD_E}[2m" "$(_td_pretty "$cur")" "${TD_E}[0m"
+    fi
+    td_menu_fleches "${items[@]}"
+    sel=$TD_MENU_SEL
+    if [ "$sel" -lt 0 ]; then
+      echo "Au revoir !"
+      return
+    fi
+    case "${items[$sel]}" in
       "Que dois-je faire ?") td_todo ;;
-      "")                    [ "$REPLY" = q ] || [ "$REPLY" = Q ] || echo "Choix invalide." ;;
-      *)                     _td_open "${dirs[$((REPLY-1))]}"; break ;;
+      "Où suis-je ?")        td_check ;;
+      "Aide")                _td_usage ;;
+      "Quitter")             echo "Au revoir !" ; return ;;
+      *)
+        c=0
+        for (( j=0; j<sel; j++ )); do
+          case "${items[$j]}" in -*) ;; *) c=$((c+1)) ;; esac
+        done
+        _td_open "${known[$c]}"
+        return
+        ;;
     esac
+    printf '%s' "${TD_E}[2m… une touche pour revoir le menu ${TD_E}[0m"
+    IFS= read -rsn1 anykey
   done
 }
 
