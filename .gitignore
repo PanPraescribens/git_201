@@ -4,5 +4,7 @@
 # Config locale d'éditeur
 .vscode/**
 
-# Workspace exercices des étudiants — jamais dans le clone du cours (voir divers/td.sh)
+# Workspace exercices des étudiants — jamais dans le clone du cours (divers/td-env.sh :
+# il vit à côté du clone, nommé td-git201 depuis le 23/11 — l'ancien pattern tdNNexNN garde un œil)
 td[0-9]*ex*/
+/td-git201/
