@@ -24,8 +24,8 @@ TD_LF=$'\n'
 _td_usage() {
   cat << 'USAGE'
 td                 — LE menu : tout est dedans (exercices par séance,
-                     liste de tâches, aide…). Flèches ↑/↓ (ou j/k) pour
-                     bouger, Entrée pour valider, chiffres = choix direct
+                     liste de tâches, aide…). ↑/↓ bougent, Entrée valide,
+                     lettres a..z = choix direct, F1 = aide, Échap = sortie
 td go <numéro>     — va dans l'exercice n°X de la whitelist (accès direct)
 td todo [numéro]   — « que dois-je faire ? » (numéro = un autre exercice)
 td check           — où suis-je ? (dépôt git ? branche ? modifs en cours ?)
@@ -352,18 +352,20 @@ td_go() {
 }
 
 # Menu navigable aux touches (« menu flèches »).
-# Les items commençant par « - » sont des SÉPARATEURS d'affichage (têtes de
-# séance) : sans numéro, sans triangle, sautés par la navigation.
-# Les items sélectionnables sont numérotés ; l'item ACTIF affiche ▶︎ À LA
-# PLACE de son numéro, en jaune gras.
-# ↑/↓ ou j/k = bouger · Entrée = valider · 1-9 = choix direct · q = quitter.
-# Échap seule est ignorée volontairement : piège à Alt+touche et octets perdus.
+# Items commençant par « - » = SÉPARATEURS d'affichage (têtes de séance) :
+# sautés par la navigation, jamais sélectionnables.
+# Chaque item sélectionnable porte une LETTRE (a..z) ; l'item ACTIF affiche
+# ▶︎ à la place de sa lettre, en jaune gras. Au-delà de 26 items : navigation
+# aux flèches seulement (pas de lettre directe pour ces items).
+# ↑/↓ = bouger · Entrée = valider · lettre = choix direct (min/maj)
+# Échap = quitter · F1 = aide (ouvre l'item « Aide », s'il existe).
 # Rend via TD_MENU_SEL l'INDEX DANS ITEMS du choix (jamais un séparateur),
 # ou -1 si quitter. Départ du curseur : TD_MENU_INIT (rang parmi les
 # sélectionnables, base 0) ; régler td_menu avant l'appel.
 td_menu_fleches() {
   local -a items=("$@") pos=()
-  local i np key seq d w s ns
+  local ALPHA=abcdefghijklmnopqrstuvwxyz
+  local i np key c2 c3 pre d w s ns
   for (( i=0; i<${#items[@]}; i++ )); do
     case "${items[$i]}" in -*) ;; *) pos+=("$i") ;; esac
   done
@@ -375,7 +377,8 @@ td_menu_fleches() {
     ''|*[!0-9]*) : ;;
     *) (( TD_MENU_INIT < ns )) && s=$TD_MENU_INIT ;;
   esac
-  w=${#ns}
+  w=1                                   # colonne des lettres = 1 caractère
+  printf '   %s↑/↓ : bouger · Entrée : valider · lettre : direct · Échap : quitter · F1 : aide%s\n' "${TD_E}[2m" "${TD_E}[0m"
   printf '%s' "${TD_E}[?25l"    # curseur masqué — restauré à CHAQUE sortie,
   while true; do                # JAMAIS de trap EXIT : td.sh est SOURCÉ
     np=0
@@ -385,37 +388,52 @@ td_menu_fleches() {
         *)
           if (( np == s )); then
             printf '%*s%s%s %s%s\n' "$w" "" "${TD_E}[1;33m" "$TD_TRI" "${items[$i]}" "${TD_E}[0m"
+          elif (( np < 26 )); then
+            printf '%s  %s\n' "${ALPHA:$np:1}" "${items[$i]}"
           else
-            printf '%*d  %s\n' "$w" "$(( np + 1 ))" "${items[$i]}"
+            printf '    %s\n' "${items[$i]}"        # au-delà de z : pas de lettre
           fi
           np=$(( np + 1 ))
           ;;
       esac
     done
     printf '%s' "${TD_E}[${i}A"           # redraw sur place (i = toutes lignes)
-    if ! IFS= read -rsn1 key; then break; fi
+    # -N (pas -n) : IGNORER le délimiteur — sinon Entrée (\r→\n via ICRNL)
+    # est avalée comme délimiteur, key revient vide, « Entrée ne fait rien »
+    if ! IFS= read -rsN1 key; then break; fi
     case "$key" in
       $TD_E)
-        # flèche = 3e octet après ESC + (« [ » ou « O »), lu d'un bloc
-        if IFS= read -rsn2 -t 0.1 seq; then
-          case "$seq" in
-            '[A'|'OA') s=$(( (s + ns - 1) % ns )) ;;
-            '[B'|'OB') s=$(( (s + 1) % ns )) ;;
-          esac
-        fi
-        ;;                                # Échap seul : rien
-      "$TD_CR"|"$TD_LF") TD_MENU_SEL=${pos[$s]} ; break ;;
-      [1-9])
-        d=$(( key - 1 ))
+        # Échap : si rien ne suit (0,1 s), on quitte. Sinon séquence :
+        # « [A »/« OA » = ↑, « [B »/« OB » = ↓, « OP » = F1 → item « Aide ».
+        # (variante « [11~ » du Linux console non gérée — rare ici ; une touche
+        # Alt+lettre est consommée sans effet : pas de sortie intempestive)
+        if ! IFS= read -rsn1 -t 0.1 c2; then break ; fi
+        case "$c2" in
+          '['|'O')
+            if IFS= read -rsn1 -t 0.1 c3; then
+              case "$c3" in
+                A) s=$(( (s + ns - 1) % ns )) ;;
+                B) s=$(( (s + 1) % ns )) ;;
+                P)
+                  for (( i=0; i<${#items[@]}; i++ )); do
+                    if [ "${items[$i]}" = "Aide" ]; then TD_MENU_SEL=$i ; break 2 ; fi
+                  done
+                  ;;
+              esac
+            fi
+            ;;
+        esac
+        ;;
+      ""|"$TD_CR"|"$TD_LF") TD_MENU_SEL=${pos[$s]} ; break ;;   # Entrée
+      [a-zA-Z])
+        pre=${ALPHA%%"${key,,}"*}         # rang de la lettre dans l'alphabet
+        d=${#pre}
         if (( d < ns )); then TD_MENU_SEL=${pos[$d]} ; break ; fi
         ;;
-      j) s=$(( (s + 1) % ns )) ;;
-      k) s=$(( (s + ns - 1) % ns )) ;;
-      q|Q) break ;;
     esac
   done
-  # curseur, attributs, retour col 0, efface le menu sous le curseur
-  printf '%s' "${TD_E}[?25h${TD_E}[0m${TD_CR}${TD_E}[J"
+  # curseur, attributs, retour col 0, remonte la ligne d'aide et efface le menu
+  printf '%s' "${TD_E}[?25h${TD_E}[0m${TD_CR}${TD_E}[1A${TD_E}[J"
 }
 
 # Menu interactif — flèches si terminal, sinon le vieux menu numéroté.
