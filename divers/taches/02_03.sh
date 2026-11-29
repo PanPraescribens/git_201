@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# État de départ de l'exercice 02_03 : DEUX commits de dev sur master,
+# État de départ de l'exercice 02_03 : DEUX commits créés dans la branche master,
 # et feat a déjà divergé (le cas « plus complexe et plus commune », cours 2).
 git init -q -b master
 echo 'La page principale' > main.txt

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# État de départ de l'exercice 02_02 : le dev a été committé SUR master
+# État de départ de l'exercice 02_02 : le travail a été committé SUR master
 # (la mauvaise branche) — un seul commit à transporter.
 git init -q -b master
 echo 'La page principale' > main.txt
