@@ -136,9 +136,33 @@ td_check() {
     if printf '%s' "$err" | grep -Eiq 'dubious ownership|douteu'; then
       echo "⚠️  Git refuse ce dépôt : « dubious ownership » (propriétaire différent du vôtre)."
       echo "   Le dossier appartient à un autre compte (home réseau, session précédente…)."
-      echo "   Correctif — déclarer le dépôt sûr (ou tout le workspace d'un coup) :"
-      echo "     git config --global --add safe.directory \"$PWD\""
-      echo "     git config --global --add safe.directory \"$TD_HOME\"   # tous les exercices"
+      # Correctif automatique — une fois pour toutes. Les entrées posées par
+      # td-env.sh sont figées à l'installation : si clone ou workspace ont
+      # bougé depuis, l'erreur revient à CHAQUE exercice, et $TD_HOME hérité
+      # du .bashrc peut pointer l'ANCIEN chemin. On soigne donc les chemins
+      # RÉELS : ce dépôt + le workspace qui le contient, déduit du nom.
+      local repo ws=""
+      repo=$(printf '%s' "$err" | sed -n "s/.*'\(.*\)'.*/\1/p" | head -1)
+      [ -n "$repo" ] || repo="$PWD"
+      case "$repo" in
+        "$TD_HOME"/*) ws="$TD_HOME" ;;
+        *)
+          case "${repo##*/}" in
+            td[0-9]*ex[0-9]*|[0-9][0-9]_[0-9][0-9]) ws="${repo%/*}" ;;
+          esac
+          ;;
+      esac
+      _td_safe_add "$repo"
+      if [ -n "$ws" ]; then
+        _td_safe_add "$ws"
+        _td_safe_add "$ws/*"
+        echo "   ✓ Déclarés sûrs (git config --global --add safe.directory) :"
+        echo "     $repo"
+        echo "     $ws/*   — tous les exercices d'un coup"
+        echo "   Relancez : l'erreur a disparu."
+      else
+        echo "   ✓ Dépôt déclaré sûr : git config --global --add safe.directory \"$repo\""
+      fi
     else
       echo "Pas dans un dépôt git. (Répertoire courant : $PWD)"
       echo "Pour commencer un exercice : td go 1"
@@ -168,6 +192,13 @@ _td_is_exercise() {
     td[0-9]*ex[0-9]*|[0-9][0-9]_[0-9][0-9]) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+# Déclare un chemin sûr (safe.directory global) s'il ne l'est pas déjà.
+# Idempotent : « td check » peut se répéter sans dupliquer les entrées.
+_td_safe_add() {
+  git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "$1" \
+    || git config --global --add safe.directory "$1"
 }
 
 # La liste de tâches FAITE AUTORITÉ pour un exercice : d'abord la version
