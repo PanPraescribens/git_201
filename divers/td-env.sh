@@ -5,8 +5,11 @@
 #     cd divers && bash td-env.sh
 #
 # Ce que fait l'installateur :
-#   0. décide où vit le workspace exercices : à côté du clone du cours
-#      (~/git_201/td-git201 plutôt qu'un ~/td-git201 perdu à la racine)
+#   0. place le workspace exercices À CÔTÉ du clone du cours (un niveau
+#      au-dessus : clone ~/git_201 → workspace ~/td-git201), jamais DANS
+#      le clone — chaque exercice y est git-inité, ce serait des repos
+#      dans le repo. Recalculé à chaque install : clone déménagé un jour ?
+#      Relancez ce script depuis son nouvel emplacement : tout se réaligne.
 #   1. copie les outils (td.sh, git-prompt.sh, complétion) dans ~/.local/share/td-git201
 #   2. git config init.defaultBranch main   (plus de warnings "master")
 #   3. ajoute un bloc idempotent dans ~/.bashrc : commande `td` + prompt avec branche
@@ -24,10 +27,33 @@ MARK_END="# <<< td-git201 <<<"
 
 echo "=== Installation de l'environnement TD Git 201 ==="
 
-# 0. Workspace exercices à côté du clone du cours, pas à la racine du home
-TD_HOME_DEF="$(dirname "$SRC")/td-git201"
-if [ "$TD_HOME_DEF" != "$HOME/td-git201" ] && [ -d "$HOME/td-git201" ] \
-   && [ -n "$(ls -A "$HOME/td-git201" 2>/dev/null)" ]; then
+# 0. Workspace exercices À CÔTÉ du clone du cours (un niveau au-dessus de
+#    divers/), JAMAIS dans le clone. Recalculé à chaque installation.
+TD_HOME_DEF="$(dirname "$(dirname "$SRC")")/td-git201"
+
+# Workspace posé par une installation PRÉCÉDENTE ? Son chemin, figé dans le
+# bloc ~/.bashrc (TD_HOME), dit où il vit aujourd'hui — pratique si le clone
+# a déménagé depuis.
+_td_old_ws=""
+if [ -f "$BASHRC" ] && grep -qF "$MARK_START" "$BASHRC"; then
+  _td_old_ws="$(sed -n "s/.*TD_HOME:-\([^\"}]*\)\}.*/\1/p" "$BASHRC" | head -1)"
+fi
+if [ -n "$_td_old_ws" ] && [ -d "$_td_old_ws" ] && [ "$_td_old_ws" != "$TD_HOME_DEF" ]; then
+  echo "⚠️  Workspace TD installé ailleurs : $_td_old_ws"
+  echo "   Le clone est ici : $(dirname "$SRC") — le workspace doit vivre à côté,"
+  echo "   pas à l'intérieur : $TD_HOME_DEF"
+  echo "   Déplacez-le pour retrouver vos exercices :"
+  echo "     mv \"$_td_old_ws\" \"$TD_HOME_DEF\""
+  echo
+elif [ -d "$(dirname "$SRC")/td-git201" ] \
+     && [ -n "$(ls -A "$(dirname "$SRC")/td-git201" 2>/dev/null)" ]; then
+  echo "⚠️  Ancien workspace DANS le clone (bug corrigé) :"
+  echo "     $(dirname "$SRC")/td-git201"
+  echo "   Il vit désormais à côté, à : $TD_HOME_DEF"
+  echo "     mv \"$(dirname "$SRC")/td-git201\" \"$TD_HOME_DEF\""
+  echo
+elif [ "$TD_HOME_DEF" != "$HOME/td-git201" ] && [ -d "$HOME/td-git201" ] \
+     && [ -n "$(ls -A "$HOME/td-git201" 2>/dev/null)" ]; then
   echo "⚠️  Ancien workspace non vide : $HOME/td-git201"
   echo "   Le workspace vit désormais à côté du clone du cours : $TD_HOME_DEF"
   echo "   Déplacez-le pour retrouver vos exercices :"
@@ -69,12 +95,30 @@ fi
 
 # 2ter. Erreur « dubious ownership » : Git refuse un dépôt dont le propriétaire
 # du dossier n'est pas l'utilisateur courant (home réseau, session précédente…).
-# L'entrée « <chemin>/* » couvre tous les repos SOUS le workspace — un repo par
-# exercice — une fois pour toutes.
-if ! git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "$TD_HOME_DEF/*"; then
-  git config --global --add safe.directory "$TD_HOME_DEF"
-  git config --global --add safe.directory "$TD_HOME_DEF/*" \
-    && echo "✓ workspace TD déclaré sûr (safe.directory)"
+# On repart d'une config PROPRE à chaque installation : purge des entrées
+# td-git201 que les anciennes versions de cet installateur avaient posées
+# (anciens emplacements du workspace — chemin nu, joker, doublons…), puis UN
+# seul « * » qui déclare sûrs TOUS les dépôts de la machine — workspace TD
+# comme autres projets — une fois pour toutes.
+#
+# Tradeoff assumé : « * » désactive aussi la protection contre les dépôts
+# détenus par un autre compte (CVE-2022-24765). Sur une machine perso
+# mono-utilisateur, c'est le bon deal : zéro « dubious ownership », partout.
+_td_purged=0
+while IFS= read -r _td_e; do
+  case "$_td_e" in
+    */td-git201|*/td-git201/*)
+      git config --global --fixed-value --unset-all safe.directory "$_td_e" 2>/dev/null || true
+      _td_purged=$((_td_purged + 1))
+      ;;
+  esac
+done < <(git config --global --get-all safe.directory 2>/dev/null | sort -u)
+if [ "$_td_purged" -gt 0 ]; then
+  echo "✓ $_td_purged entrée(s) safe.directory périmée(s) purgée(s)"
+fi
+if ! git config --global --get-all safe.directory 2>/dev/null | grep -Fxq '*'; then
+  git config --global --add safe.directory '*' \
+    && echo "✓ dubious ownership réglé partout : safe.directory = \"*\""
 fi
 
 # 3. Bloc ~/.bashrc (idempotent : on retire l'ancien bloc avant de réécrire)
@@ -110,5 +154,7 @@ fi
 echo
 echo "✅ Environnement installé dans $DEST"
 echo "   Workspace exercices : $TD_HOME_DEF"
+echo "   (Clone déplacé depuis la dernière install ? Relancez ce script :"
+echo "    tout se réaligne, workspace compris.)"
 echo "   Ouvrez un nouveau terminal, ou tapez :  source ~/.bashrc"
 echo "   Ensuite :  td help"
