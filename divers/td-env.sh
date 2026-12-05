@@ -93,33 +93,10 @@ if ! git config --get user.name >/dev/null || ! git config --get user.email >/de
   echo
 fi
 
-# 2ter. Erreur « dubious ownership » : Git refuse un dépôt dont le propriétaire
-# du dossier n'est pas l'utilisateur courant (home réseau, session précédente…).
-# On repart d'une config PROPRE à chaque installation : purge des entrées
-# td-git201 que les anciennes versions de cet installateur avaient posées
-# (anciens emplacements du workspace — chemin nu, joker, doublons…), puis UN
-# seul « * » qui déclare sûrs TOUS les dépôts de la machine — workspace TD
-# comme autres projets — une fois pour toutes.
-#
-# Tradeoff assumé : « * » désactive aussi la protection contre les dépôts
-# détenus par un autre compte (CVE-2022-24765). Sur une machine perso
-# mono-utilisateur, c'est le bon deal : zéro « dubious ownership », partout.
-_td_purged=0
-while IFS= read -r _td_e; do
-  case "$_td_e" in
-    */td-git201|*/td-git201/*)
-      git config --global --fixed-value --unset-all safe.directory "$_td_e" 2>/dev/null || true
-      _td_purged=$((_td_purged + 1))
-      ;;
-  esac
-done < <(git config --global --get-all safe.directory 2>/dev/null | sort -u)
-if [ "$_td_purged" -gt 0 ]; then
-  echo "✓ $_td_purged entrée(s) safe.directory périmée(s) purgée(s)"
-fi
-if ! git config --global --get-all safe.directory 2>/dev/null | grep -Fxq '*'; then
-  git config --global --add safe.directory '*' \
-    && echo "✓ dubious ownership réglé partout : safe.directory = \"*\""
-fi
+# 2ter. Ménage config git + « dubious ownership » : toute la logique vit
+# dans git-config-clean.sh (à côté de ce script, appelable seul pour
+# décrasser une machine au fil de l'eau).
+bash "$SRC/git-config-clean.sh"
 
 # 3. Bloc ~/.bashrc (idempotent : on retire l'ancien bloc avant de réécrire)
 [ -f "$BASHRC" ] && cp -f "$BASHRC" "$BASHRC.bak-td"

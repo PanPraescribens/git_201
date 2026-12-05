@@ -196,7 +196,11 @@ _td_is_exercise() {
 
 # Déclare un chemin sûr (safe.directory global) s'il ne l'est pas déjà.
 # Idempotent : « td check » peut se répéter sans dupliquer les entrées.
+# Quand le joker « * » est posé (td-env.sh → git-config-clean.sh), on
+# n'ajoute plus rien : une seule entrée par dépôt, c'est le style de
+# config qu'on veut éviter (c'est lui qui encrasse la machine).
 _td_safe_add() {
+  git config --global --get-all safe.directory 2>/dev/null | grep -Fxq '*' && return 0
   git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "$1" \
     || git config --global --add safe.directory "$1"
 }
