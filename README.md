@@ -8,10 +8,23 @@ Rien de grave !
 ## Le dépôt
 
 ```
-cours/       → les présentations, pour revoir la leçon
+cours/       → les présentations et leurs notes, pour revoir la leçon
 pratiques/   → un dossier autoportant par TD (énoncé + matériel)
 divers/      → l'environnement de travail, scripts utiles
 ```
+
+### Lire le cours
+
+Chaque leçon au format HTML possède son dossier dans `cours/`, par exemple `cours/lecon-03/` :
+
+- `index.html` — la présentation animée, à ouvrir dans votre navigateur ;
+- `notes.pdf` — les notes de la présentation, pour réviser ou imprimer ;
+- `notes.html` — les mêmes notes dans le navigateur ;
+- `dist/` — les fichiers techniques de la présentation, fournis pour fonctionner hors ligne.
+
+Ouvrez `index.html` puis utilisez les flèches du clavier pour avancer ou revenir dans les animations.
+Les notes reprennent le texte du support sans ajout. Les anciens PPTX et les PDF de slides sont conservés
+comme versions statiques ou historiques.
 
 ## Mise en route (une fois pour toutes)
 

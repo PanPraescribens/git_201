@@ -1,0 +1,510 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Git 201 — Leçon 3 — Notes</title><style>@page { size: A4; margin: 16mm 18mm; }
+:root { color-scheme: light; --ink:#20242a; --accent:#c0392b; --dim:#5a6069; --code-bg:#f0f0ee; --code-fg:#0e6b3a; }
+* { box-sizing: border-box; }
+body { max-width: 850px; margin: 32px auto; padding: 0 24px; color:var(--ink); background:white;
+       font: 16px/1.5 "Segoe UI",system-ui,sans-serif; }
+h1 { color:var(--accent); font-size:30px; margin:0 0 4px; }
+.subtitle { color:var(--dim); margin:0 0 28px; }
+.slide { margin:0 0 24px; break-inside:avoid; page-break-inside:avoid; }
+.slide h2 { color:var(--accent); font-size:20px; margin:0 0 8px; padding-bottom:5px; border-bottom:2px solid #e4e1da; }
+.number { display:inline-block; min-width:32px; color:var(--dim); font-variant-numeric:tabular-nums; }
+ul { margin:0; padding-left:24px; }
+li { margin:5px 0; }
+code { background:var(--code-bg); color:var(--code-fg); border:1px solid #d8d8d4;
+       border-radius:4px; padding:1px 5px; font-family:"Cascadia Code",Consolas,monospace; font-weight:700; }
+@media print { body { max-width:none; margin:0; padding:0; font-size:11pt; }
+  .slide { margin-bottom:18px; } .slide h2 { font-size:15pt; } }</style><style>:root {--n-live:#ff6666; --n-ink:#994c00; --n-ghost:#b3b3b3; --n-ghost-ink:#666666; --n-feat:#9999ff; --n-feat-ink:#3b3863; --t-feat:#ffd400; --t-feat-ink:#dd8d05; --t-tag:#00bfcd; --t-tag-ink:#105a66; --g-feat:#30cd01; --g-feat-ink:#006600;}
+.schema rect {fill: var(--n-live); stroke: var(--n-ink); stroke-width: 5;}
+.schema text {font-family: "Courier New", Courier, monospace; font-size: 18px;
+    font-weight: 700; text-anchor: middle; fill: var(--n-ink);}
+.schema path.wire {fill: none; stroke: var(--n-ink); stroke-width: 5;}
+.schema polygon.head {fill: var(--n-ink); stroke: none;}
+.schema rect.nfeat, .schema rect.bdg-feat {fill: var(--n-feat); stroke: var(--n-feat-ink);}
+.schema text.tfeat {fill: var(--n-feat-ink);}
+.schema rect.bdg-main {fill: var(--n-live); stroke: var(--n-ink);}
+.schema path.dash {fill: none; stroke-width: 5; stroke-dasharray: 5 5;}
+.schema path.dash.dmain {stroke: var(--n-ink);}
+.schema path.dash.dfeat {stroke: var(--n-feat-ink);}
+.schema path.wire-f {fill: none; stroke: var(--n-feat-ink); stroke-width: 5;}
+.schema polygon.head-f {fill: var(--n-feat-ink); stroke: none;}
+.mth rect {fill: var(--n-live); stroke: var(--n-ink); stroke-width: 5;}
+.mth rect.yfeat {fill: var(--t-feat); stroke: var(--t-feat-ink);}
+.mth rect.yfeat {fill: var(--t-feat); stroke: var(--t-feat-ink);}
+.mth rect.tag {fill: var(--t-tag); stroke: var(--t-tag-ink);}
+.mth text {font-family: "Courier New", Courier, monospace; font-size: 18px;
+    font-weight: 700; text-anchor: middle; fill: var(--n-ink);}
+.mth text.tcy {fill: var(--t-tag-ink);}
+.mth path.wire {fill: none; stroke: var(--n-ink); stroke-width: 5;}
+.mth path.ywire {fill: none; stroke: var(--t-feat-ink); stroke-width: 5;}
+.mth path.dash {fill: none; stroke-width: 5; stroke-dasharray: 5 5;}
+.mth path.dash.dink {stroke: var(--n-ink);}
+.mth path.dash.dy {stroke: var(--t-feat-ink);}
+.mth path.dash.dtag {stroke: var(--t-tag-ink);}
+.mth path.dash.dg {stroke: var(--g-feat-ink);}
+.mth rect.gnode {fill: var(--g-feat); stroke: var(--g-feat-ink);}
+.mth rect.ydash {stroke-dasharray: 5 5;}
+.mth rect.rdash {stroke-dasharray: 5 5;}
+.mth text.vlabel {font-size: 6px;}
+.mth text.gtxt {fill: var(--g-feat-ink);}
+.mth path.gwire {fill: none; stroke: var(--g-feat-ink); stroke-width: 5;}
+.mth polygon.gh {fill: var(--g-feat-ink); stroke: none;}
+.mth polygon.head {fill: var(--n-ink); stroke: none;}
+.mth polygon.head-y {fill: var(--t-feat-ink); stroke: none;}
+.mth polygon.head-t {fill: var(--t-tag-ink); stroke: none;}
+.mth rect.file {fill: var(--t-feat); stroke: var(--t-feat-ink); stroke-width: 2;}
+.mth text.file-t {font-size: 15px; fill: var(--n-ink);}
+.notes-figure { margin:14px 0 0; break-inside:avoid; page-break-inside:avoid; }
+.notes-figure svg { display:block; width:100%; height:auto; max-height:105mm; margin:0 auto; }
+.notes-figure svg.notes-compact { width:66%; }
+@media print { .notes-figure { margin-top:10px; } }</style></head><body><h1>Git 201 — Leçon 3 — Notes</h1><p class="subtitle">Notes du support de présentation</p><section class="slide"><h2><span class="number">01</span>Rappels</h2><div class="notes">
+      <ul>
+        <li><strong>Un commit est un objet immuable.</strong> On ne modifie pas son contenu, son message ou ses parents. Toute variation produit un nouveau commit, avec un nouvel identifiant.</li>
+        <li><strong>Les outils vus précédemment ne modifient pas les commits existants.</strong> <code>reset</code> déplace le pointeur d'une branche, <code>stash</code> met de côté des modifications non validées et <code>reflog</code> conserve la trace des déplacements de pointeurs.</li>
+        <li><strong><code>git commit --amend</code> crée un commit de remplacement.</strong> Le nouveau commit a les mêmes parents que celui qu'il remplace, mais un contenu ou un message différent, donc un nouvel identifiant. La branche est déplacée vers ce nouveau commit ; l'ancien reste retrouvable dans le <code>reflog</code>.</li>
+        <li><strong><code>git revert</code> crée également un nouveau commit.</strong> Celui-ci inverse les modifications apportées par un commit antérieur, sans retirer ce dernier de l'historique.</li>
+        <li><strong>Cette leçon s'intéresse aux opérations sur les branches, qui peuvent être problématiques.</strong> Les divergences et les fusions peuvent produire des conflits même lors d'une utilisation normale. Une erreur commise pendant une fusion ou un rebase peut, quant à elle, compliquer fortement l'historique et sa récupération. Il est donc important de comprendre ce que ces opérations font avant de les exécuter.</li>
+      </ul>
+  </div></section><section class="slide"><h2><span class="number">02</span>Méthodologies</h2><div class="notes">
+      <ul>
+        <li><strong>Il existe de nombreuses philosophies d'organisation des branches.</strong> Nous opposons ici trunk-based et GitFlow comme deux cas d'école, sans les présenter comme les seules approches possibles.</li>
+        <li><strong>Créer une branche, c'est aussi préparer sa réintégration.</strong> Trois questions structurent ce choix : depuis quel commit partir, quelle portée donner aux modifications et combien de temps laisser vivre la branche.</li>
+        <li><strong>Durée de vie et divergence sont liées, mais pas synonymes.</strong> Une branche longue synchronisée fréquemment avec la branche principale peut rester proche d'elle ; une branche courte portant un gros changement peut diverger rapidement.</li>
+        <li><strong>La divergence non resynchronisée complique la réintégration.</strong> Plus une branche accumule de modifications pendant que la branche principale avance, plus la fusion devient généralement complexe et les conflits probables.</li>
+      </ul>
+  </div></section><section class="slide"><h2><span class="number">03</span>Méthodologies — trunk-based</h2><div class="notes">
+      <ul>
+        <li><strong>Trunk-based privilégie des branches de travail petites et courtes.</strong> Leur durée de vie est plutôt de quelques heures ou jours que de plusieurs semaines, et elles sont réintégrées fréquemment dans la branche principale.</li>
+        <li><strong>Les intégrations petites et fréquentes limitent la divergence accumulée.</strong> Elles ne suppriment pas les conflits, mais les rendent généralement plus localisés et plus faciles à comprendre.</li>
+        <li><strong>La validation repose sur l'automatisation plutôt que sur une succession de branches.</strong> L'intégration continue et les tests vérifient les modifications ; la branche principale doit rester dans un état publiable.</li>
+        <li><strong>Les releases sont identifiées par des tags.</strong> Lorsqu'un défaut est découvert, on le corrige sur le tronc et on publie une nouvelle version : c'est le <em>forward-fix</em>, plutôt que d'attendre une nouvelle vague d'intégration.</li>
+      </ul>
+  </div><figure class="notes-figure"><svg class="mth" viewBox="0 0 652 200" data-notes-figure="true" role="img" aria-label="Trunk-based : trunk avance en ligne droite (O, A, D, F) ; deux branches éphémères — feat/D (B, C) depuis A, feat/F (E) depuis D — réintégrées aussitôt ; releases v1.0 (A), v1.1 (D), v1.1.1 (F)">
+        <g><title>v1.0 — release marquée sur A</title>
+          <rect class="tag" x="108.88" y="2" width="80" height="20" rx="3"/>
+          <text class="tcy" x="148.88" y="18">v1.0</text>
+          <path class="dash dtag" d="M148.88 22 V 34"/>
+          <polygon class="head-t" points="148.88 42.17 154.38 31.17 143.38 31.17"/>
+        </g>
+        <g><title>v1.1 — release marquée sur D</title>
+          <rect class="tag" x="318.88" y="2" width="80" height="20" rx="3"/>
+          <text class="tcy" x="358.88" y="18">v1.1</text>
+          <path class="dash dtag" d="M358.88 22 V 34"/>
+          <polygon class="head-t" points="358.88 42.17 364.39 31.17 353.37 31.17"/>
+        </g>
+        <g><title>v1.1.1 — release marquée sur F</title>
+          <rect class="tag" x="448" y="2" width="80" height="20" rx="3"/>
+          <text class="tcy" x="488" y="18">v1.1.1</text>
+          <path class="dash dtag" d="M488 22 V 34"/>
+          <polygon class="head-t" points="488 42.17 493.51 31.17 482.49 31.17"/>
+        </g>
+        <g><title>O — premier commit de trunk ; la ligne continue à gauche, hors cadre</title>
+          <rect x="48.88" y="42.17" width="40" height="40" rx="6"/>
+          <text x="68.88" y="68.17">O</text>
+          <path class="wire" d="M48.88 62.17 H 25.48"/>
+          <polygon class="head" points="14.47 62.17 25.48 56.67 25.48 67.67"/>
+        </g>
+        <g><title>A — trunk : feat/D part d'ici</title>
+          <rect x="128.88" y="42.17" width="40" height="40" rx="6"/>
+          <text x="148.88" y="68.17">A</text>
+          <path class="wire" d="M128.88 62.17 H 95.88"/>
+          <polygon class="head" points="88.88 62.17 99.88 56.67 99.88 67.67"/>
+        </g>
+        <g><title>D — trunk : le travail de feat/D (B, C) est réintégré ici</title>
+          <rect x="338" y="42.17" width="40" height="40" rx="6"/>
+          <text x="358" y="68.17">D</text>
+          <path class="wire" d="M338 62.17 H 175.88"/>
+          <polygon class="head" points="168.88 62.17 179.88 56.67 179.88 67.67"/>
+        </g>
+        <g><title>F — trunk : le travail de feat/F (E) est réintégré ici</title>
+          <rect x="468" y="42.17" width="40" height="40" rx="6"/>
+          <text x="488" y="68.17">F</text>
+          <path class="wire" d="M468 62.17 H 385"/>
+          <polygon class="head" points="378 62.17 389 56.67 389 67.67"/>
+        </g>
+        <g><title>B — feat/D : premier commit, depuis A</title>
+          <rect class="yfeat" x="188.88" y="106.17" width="40" height="40" rx="6"/>
+          <text x="208.88" y="132.17">B</text>
+        </g>
+        <g><title>C — feat/D avance vite : le badge pointe sa tête</title>
+          <rect class="yfeat" x="278" y="106.17" width="40" height="40" rx="6"/>
+          <text x="298" y="132.17">C</text>
+          <path class="ywire" d="M278 126.17 H 234.88"/>
+          <polygon class="head-y" points="228.88 126.17 239.88 120.67 239.88 131.67"/>
+        </g>
+        <g><title>E — feat/F : un seul commit, depuis D</title>
+          <rect class="yfeat" x="398.88" y="106.17" width="40" height="40" rx="6"/>
+          <text x="418.88" y="132.17">E</text>
+        </g>
+        <g><title>feat/D est créée depuis A</title>
+          <path class="ywire" d="M188.88 126.17 h-30 q-10 0 -10 -10 V 90"/>
+          <polygon class="head-y" points="148.88 82.17 154.39 93.17 143.39 93.17"/>
+        </g>
+        <g><title>feat/F est créée depuis D</title>
+          <path class="ywire" d="M398.88 126.17 h-30 q-10 0 -10 -10 V 90"/>
+          <polygon class="head-y" points="358.88 82.17 364.39 93.17 353.37 93.17"/>
+        </g>
+        <g><title>le travail de feat/D revient sur trunk en D</title>
+          <path class="ywire" d="M348 82.17 V 116.2 q 0 10 -6.71 9.99 H 324.88"/>
+          <polygon class="head-y" points="318.88 126.17 329.88 120.67 329.88 131.67"/>
+        </g>
+        <g><title>le travail de feat/F revient sur trunk en F</title>
+          <path class="ywire" d="M488 82.17 V 116.2 q 0 10 -10 9.99 H 444.88"/>
+          <polygon class="head-y" points="438.88 126.17 449.88 120.67 449.88 131.67"/>
+        </g>
+        <g><title>trunk — la tête du tronc</title>
+          <path class="dash dink" d="M578 62.17 H 512"/>
+          <polygon class="head" points="508 62.17 519 56.67 519 67.67"/>
+          <rect x="578" y="53" width="70" height="20" rx="3"/>
+          <text x="613" y="69">trunk</text>
+        </g>
+        <g><title>feat/D — titre de branche pointant sur C</title>
+          <path class="dash dy" d="M318.88 183 H 308 q -10 0 -10 -10 V 154"/>
+          <polygon class="head-y" points="298 146.17 303.51 157.17 292.49 157.17"/>
+          <rect class="yfeat" x="318.88" y="173" width="80" height="20" rx="3"/>
+          <text x="358.88" y="189">feat/D</text>
+        </g>
+        <g><title>feat/F — titre de branche pointant sur E</title>
+          <path class="dash dy" d="M568 183 H 428.88 q -10 0 -10 -10 V 154"/>
+          <polygon class="head-y" points="418.88 146.17 424.39 157.17 413.37 157.17"/>
+          <rect class="yfeat" x="568" y="173" width="80" height="20" rx="3"/>
+          <text x="608" y="189">feat/F</text>
+        </g>
+      </svg></figure></section><section class="slide"><h2><span class="number">04</span>Méthodologies — GitFlow</h2><div class="notes">
+      <ul>
+        <li><strong>GitFlow organise l'intégration par niveaux de validation.</strong> Les modifications passent progressivement des branches de fonctionnalité (<em>feature</em>) vers <code>dev</code>, puis vers <code>master</code> ; la stabilité attendue augmente à chaque niveau.</li>
+        <li><strong>Les branches de fonctionnalité contiennent le travail en cours.</strong> <code>dev</code> sert à intégrer et à tester ces modifications ensemble ; <code>master</code> contient les commits validés et publiables.</li>
+        <li><strong>Cette organisation structure la validation, mais allonge le chemin avant publication.</strong> Les divergences ont davantage de temps pour s'accumuler et les fusions entre niveaux peuvent produire des conflits importants.</li>
+        <li><strong>Les tags identifient les versions.</strong> Une <em>release candidate</em> est une version destinée à la validation, pas encore une version stable.</li>
+        <li><strong>Le modèle complet ajoute des branches spécialisées.</strong> Une branche <code>release</code> prépare une publication avant d'être fusionnée dans <code>master</code> et <code>dev</code> ; une branche <code>hotfix</code> part de <code>master</code> pour corriger la version publiée, puis est également réintégrée dans les deux branches.</li>
+      </ul>
+  </div><figure class="notes-figure"><svg class="mth" viewBox="0 0 734 246" data-notes-figure="true" role="img" aria-label="GitFlow : master (O, A, D, F) porte les releases v1.0 et v1.1 ; dev (B, C', E) accumule le travail ; feat/C part de B (original C en vert, rejoué en C') ; C' rejoint master en D pour v1.1, puis E porte v1.2rc1 et rejoint master en F ; feat/G part de E">
+        <g><title>v1.0 — release marquée sur A</title>
+          <rect class="tag" x="109" y="2" width="80" height="20" rx="3"/>
+          <text class="tcy" x="149" y="18">v1.0</text>
+          <path class="dash dtag" d="M149 22 V 53"/>
+          <polygon class="head-t" points="149 61.17 154.51 50.17 143.49 50.17"/>
+        </g>
+        <g><title>v1.1 — release marquée sur D</title>
+          <rect class="tag" x="349.44" y="2" width="80" height="20" rx="3"/>
+          <text class="tcy" x="389.44" y="18">v1.1</text>
+          <path class="dash dtag" d="M389.44 22 V 53"/>
+          <polygon class="head-t" points="389.44 61.17 394.95 50.17 383.93 50.17"/>
+        </g>
+        <g><title>v1.2rc1 — pré-release de recette, découpée sur E (dev)</title>
+          <rect class="tag" x="435.44" y="2" width="88" height="20" rx="3"/>
+          <text class="tcy" x="479.44" y="18">v1.2rc1</text>
+          <path class="dash dtag" d="M479.44 22 V 114"/>
+          <polygon class="head-t" points="479.44 125.17 484.95 114.17 473.93 114.17"/>
+        </g>
+        <g><title>O — premier commit de master ; la ligne continue à gauche, hors cadre</title>
+          <rect x="49" y="61.17" width="40" height="40" rx="6"/>
+          <text x="69" y="87.17">O</text>
+          <path class="wire" d="M49 81.17 H 25.59"/>
+          <polygon class="head" points="14.59 81.18 25.6 75.68 25.6 86.68"/>
+        </g>
+        <g><title>A — master : feat/C part d'ici, et la release v1.0 y est posée</title>
+          <rect x="129" y="61.17" width="40" height="40" rx="6"/>
+          <text x="149" y="87.17">A</text>
+          <path class="wire" d="M129 81.17 H 95.5"/>
+          <polygon class="head" points="89 81.17 100 75.67 100 86.67"/>
+        </g>
+        <g><title>D — commit de fusion sur master : le travail de feat/C (via dev) est réintégré ici ; release v1.1</title>
+          <rect class="rdash" x="369.44" y="61.17" width="40" height="40" rx="6"/>
+          <text x="389.44" y="87.17">D</text>
+          <path class="wire" d="M369.44 81.17 H 174.5"/>
+          <polygon class="head" points="169 81.17 180 75.67 180 86.67"/>
+        </g>
+        <g><title>F — commit de fusion sur master : D et E sont ses deux parents ; la ligne continue</title>
+          <rect class="rdash" x="528.56" y="61.17" width="40" height="40" rx="6"/>
+          <text x="548.56" y="87.17">F</text>
+          <path class="wire" d="M528.56 81.17 H 414.94"/>
+          <polygon class="head" points="409.44 81.17 420.44 75.67 420.44 86.67"/>
+        </g>
+        <g><title>B — premier commit de la branche, depuis A</title>
+          <rect class="yfeat" x="179.88" y="125.17" width="40" height="40" rx="6"/>
+          <text x="199.88" y="151.17">B</text>
+        </g>
+        <g><title>C' — le travail de feat/C rejoué sur dev (commit dashé = rejoué)</title>
+          <rect class="yfeat ydash" x="309.44" y="125.17" width="40" height="40" rx="6"/>
+          <text x="329.44" y="151.17">C'</text>
+          <path class="ywire" d="M309.44 145.17 H 224.88"/>
+          <polygon class="head-y" points="219.88 145.17 230.88 139.67 230.88 150.67"/>
+        </g>
+        <g><title>E — dev avance après C' : pré-release v1.2rc1, qui sera intégrée en master en F</title>
+          <rect class="yfeat" x="459.44" y="125.17" width="40" height="40" rx="6"/>
+          <text x="479.44" y="151.17">E</text>
+          <path class="ywire" d="M459.44 145.17 H 355.44"/>
+          <polygon class="head-y" points="349.44 145.17 360.44 139.67 360.44 150.67"/>
+        </g>
+        <g><title>C — le travail d'origine de feat/C (branche de branche), depuis B</title>
+          <rect class="gnode" x="249" y="202" width="40" height="40" rx="6"/>
+          <text class="gtxt" x="269" y="228.17">C</text>
+          <path class="gwire" d="M249 222 h-39.1 q -10 0 -10 -10 V 173"/>
+          <polygon class="gh" points="199.88 165.17 205.39 176.17 194.37 176.17"/>
+        </g>
+        <g><title>G — feat/G part de E</title>
+          <rect class="gnode" x="559" y="202" width="40" height="40" rx="6"/>
+          <text class="gtxt" x="579" y="228.17">G</text>
+          <path class="gwire" d="M559 222 h-69.6 q -9.99 0 -9.99 -10 V 173"/>
+          <polygon class="gh" points="479.44 165.17 484.95 176.17 473.93 176.17"/>
+        </g>
+        <g><title>feat/C est créée depuis A</title>
+          <path class="ywire" d="M179.88 145.17 h-20.88 q -10 0 -10 -10 V 109"/>
+          <polygon class="head-y" points="149 101.17 154.51 112.17 143.49 112.17"/>
+        </g>
+        <g><title>le travail de C' revient sur master en D</title>
+          <path class="ywire" d="M379.44 101.17 V 135.2 q 0 10 -9.99 9.99 H 354.94"/>
+          <polygon class="head-y" points="349.44 145.17 360.44 139.67 360.44 150.67"/>
+        </g>
+        <g><title>le travail de E revient sur master en F</title>
+          <path class="ywire" d="M548.56 101.17 V 135.2 q 0 10 -9.99 9.99 H 504.94"/>
+          <polygon class="head-y" points="499.44 145.17 510.44 139.67 510.44 150.67"/>
+        </g>
+        <g><title>dev — la tête de la ligne jaune</title>
+          <path class="dash dy" d="M649.88 145.17 H 504.94"/>
+          <polygon class="head-y" points="499.44 145.17 510.44 139.67 510.44 150.67"/>
+          <rect class="yfeat" x="649.88" y="135.17" width="80" height="20" rx="3"/>
+          <text x="689.88" y="151.17">dev</text>
+        </g>
+        <g><title>trunk — la tête du tronc</title>
+          <path class="dash dink" d="M659.88 81.17 H 575.06"/>
+          <polygon class="head" points="568.56 81.17 579.56 75.67 579.56 86.67"/>
+          <rect x="659.88" y="71.17" width="70" height="20" rx="3"/>
+          <text x="694.88" y="87.17">master</text>
+        </g>
+        <g><title>feat/C — titre de branche pointant sur C et C'</title>
+          <path class="dash dg" d="M359.44 222 H 294.5"/>
+          <polygon class="gh" points="289 222 300 216.5 300 227.5"/>
+          <rect class="gnode" x="359.44" y="212" width="80" height="20" rx="3"/>
+          <text class="gtxt" x="399.44" y="228.17">feat/C</text>
+        </g>
+        <g><title>le travail d'origine de C est rejoué en C'</title>
+          <path class="gwire" d="M329.44 165.17 V 212 q 0 10 -9.99 9.99 H 294.5"/>
+          <polygon class="gh" points="289 222 300 216.5 300 227.5"/>
+        </g>
+        <g><title>feat/G — titre de branche pointant sur G</title>
+          <path class="dash dg" d="M649.88 222 H 604.5"/>
+          <polygon class="gh" points="599 222 610 216.5 610 227.5"/>
+          <rect class="gnode" x="649.88" y="212" width="80" height="20" rx="3"/>
+          <text class="gtxt" x="689.88" y="228.17">feat/G</text>
+        </g>
+      </svg></figure></section><section class="slide"><h2><span class="number">05</span>Le coût de l'isolement</h2><div class="notes">
+      <ul>
+        <li><strong>Un conflit apparaît lorsque deux branches apportent des réponses incompatibles à un même choix.</strong> Git détecte la collision, mais ne peut pas décider quelle intention est la bonne.</li>
+        <li><strong>L'isolement favorise ces divergences.</strong> Plus deux branches évoluent longtemps ou modifient largement les mêmes fichiers sans se synchroniser, plus leurs décisions risquent de devenir difficiles à réconcilier.</li>
+        <li><strong>La résolution d'un conflit est une décision humaine.</strong> Il faut comprendre l'intention des deux versions, puis choisir l'une d'elles ou construire une version qui les combine correctement.</li>
+        <li><strong>La prévention repose autant sur la coordination que sur Git.</strong> Des conventions communes, une discussion préalable et des synchronisations régulières réduisent le risque de découvrir trop tard des choix incompatibles.</li>
+      </ul>
+  </div></section><section class="slide"><h2><span class="number">06</span>Est-ce qu'un conflit a lieu&nbsp;?</h2><div class="notes">
+      <ul>
+        <li><strong>Une fusion compare trois versions :</strong> l'ancêtre commun des branches et les deux commits à intégrer.</li>
+        <li><strong>Git calcule un delta de chaque côté.</strong> Chaque delta représente les modifications effectuées depuis l'ancêtre commun jusqu'à l'une des deux versions.</li>
+        <li><strong>Les modifications compatibles sont combinées automatiquement.</strong> Si un seul côté a modifié une zone, sa version est reprise ; si les deux côtés ont modifié des zones différentes, leurs changements peuvent cohabiter. Si la même zone a été modifiée différemment des deux côtés, Git signale un conflit.</li>
+        <li><strong>Git détecte des chevauchements de modifications, pas la validité du résultat.</strong> Une fusion sans conflit peut produire un résultat fonctionnellement incorrect : la revue et les tests restent nécessaires.</li>
+      </ul>
+  </div></section><section class="slide"><h2><span class="number">07</span>Conflit — dans le code</h2><div class="notes">
+      <ul>
+        <li><strong>Les marqueurs délimitent les versions en conflit.</strong> <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD</code> introduit la version de la branche courante, <code>=======</code> la sépare de la version entrante, et <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code> indique la branche ou le commit intégré.</li>
+        <li><strong>Pendant le conflit, l'index conserve trois versions du fichier :</strong> <code>:1:</code> pour l'ancêtre commun, <code>:2:</code> pour notre version et <code>:3:</code> pour la leur. Ces numéros sont des <em>stages</em> enregistrés dans <code>.git/index</code>, pas trois fichiers du répertoire de travail. Chaque entrée pointe vers un blob contenant la version correspondante, stocké dans <code>.git/objects/</code>. <code>git ls-files -u</code> affiche les trois entrées et <code>git show :1:msg.txt</code>, par exemple, affiche l'ancêtre. Après résolution, <code>git add</code> les remplace par une seule entrée au stage <code>0</code>.</li>
+        <li><strong>La résolution consiste à éditer le fichier et à retirer les marqueurs.</strong> On conserve le contenu souhaité, puis <code>git add</code> marque le fichier comme résolu. Une fois tous les fichiers traités, <code>git commit</code> termine la fusion et crée son commit à deux parents.</li>
+        <li><strong><code>git merge --abort</code> permet d'abandonner la fusion avant ce commit.</strong> Git revient alors à l'état d'avant la tentative de fusion.</li>
+      </ul>
+  </div></section><section class="slide"><h2><span class="number">08</span>Fusions — situation de départ</h2><div class="notes">
+      <ul>
+        <li><strong>Aucun conflit n'est possible ici, mais plusieurs intégrations restent possibles.</strong> Toutes les modifications nouvelles sont sur <code>fix/toto</code> ; <code>master</code> n'a pas avancé de son côté.</li>
+        <li><strong>Les trois méthodes présentées ensuite peuvent produire le même contenu final.</strong> Leur différence porte sur l'historique : le <em>fast-forward</em> déplace la tête de <code>master</code> sur un commit existant de la branche, <code>--no-ff</code> crée un commit de fusion à deux parents, et <code>--squash</code> regroupe toutes les modifications de la branche dans un nouveau commit à un seul parent.</li>
+      </ul>
+  </div><figure class="notes-figure"><svg class="mth notes-compact" viewBox="0 0 483 106" data-notes-figure="true" role="img" aria-label="Situation de départ : master sur A, en retard — fix/toto a deux commits d'avance (B puis C) sur la même ligne">
+        <g><title>A — dernier commit de master ; la ligne continue à gauche, hors cadre</title>
+          <rect x="69" y="62" width="40" height="40" rx="6"/>
+          <text x="89" y="88">A</text>
+          <path class="wire" d="M69.42 82 H 20.61"/>
+          <polygon class="head" points="15.01 82 26.01 76.5 26.01 87.5"/>
+        </g>
+        <g><title>B — premier commit de fix/toto, créé depuis A</title>
+          <rect class="yfeat" x="152" y="2" width="40" height="40" rx="6"/>
+          <text x="172" y="28">B</text>
+          <path class="ywire" d="M152 22 H 99.4 Q 89.4 22 89.4 32 V 56.4"/>
+          <polygon class="head-y" points="89.42 62 83.91 51 94.91 51"/>
+        </g>
+        <g><title>C — la tête de fix/toto : deux commits devant master</title>
+          <rect class="yfeat" x="229" y="2" width="40" height="40" rx="6"/>
+          <text x="249" y="28">C</text>
+          <path class="ywire" d="M229.42 22 H 197.6"/>
+          <polygon class="head-y" points="192 22 203 16.5 203 27.5"/>
+        </g>
+        <g><title>master — sur A : il n'a pas bougé depuis la création du fix/toto</title>
+          <path class="dash dink" d="M399.42 82 H 115.02"/>
+          <polygon class="head" points="109.42 82 120.42 76.5 120.42 87.5"/>
+          <rect x="399.42" y="72" width="80" height="20" rx="3"/>
+          <text x="439.42" y="88">master</text>
+        </g>
+        <g><title>fix/toto — sur C, deux commits devant master</title>
+          <path class="dash dy" d="M379.42 22 H 275.02"/>
+          <polygon class="head-y" points="269.42 22 280.42 16.5 280.42 27.5"/>
+          <rect class="yfeat" x="379.42" y="12" width="100" height="20" rx="3"/>
+          <text x="429.42" y="28">fix/toto</text>
+        </g>
+      </svg></figure></section><section class="slide"><h2><span class="number">09</span>Fusions — Défaut</h2><div class="notes">
+      <ul>
+        <li><strong>Git déplace la tête de <code>master</code> vers le dernier commit de <code>fix/toto</code>.</strong> Aucun nouveau commit n'est créé et <strong>tous</strong> les commits de la branche deviennent directement ceux de <code>master</code>.</li>
+        <li><strong>L'historique reste linéaire.</strong> Il ne conserve pas de commit marquant explicitement le moment et le contexte de l'intégration.</li>
+      </ul>
+  </div><figure class="notes-figure"><svg class="mth notes-compact" viewBox="0 0 483 90" data-notes-figure="true" role="img" aria-label="Fusion rapide : master glisse de A sur C sans créer de commit — B et C font partie de master, fix/toto pointe aussi C">
+        <g><title>A — le dernier commit de master avant la fusion ; la ligne continue à gauche, hors cadre</title>
+          <rect x="69" y="46" width="40" height="40" rx="6"/>
+          <text x="89" y="72">A</text>
+          <path class="wire" d="M69.42 66 H 20.61"/>
+          <polygon class="head" points="15.01 66 26.01 60.5 26.01 71.5"/>
+        </g>
+        <g><title>B — commit du fix : il fait maintenant partie de master (recoloré — le commit lui-même n'a pas bougé)</title>
+          <rect x="149" y="46" width="40" height="40" rx="6"/>
+          <text x="169" y="72">B</text>
+          <path class="wire" d="M149.42 66 H 115.02"/>
+          <polygon class="head" points="109.42 66 120.42 60.5 120.42 71.5"/>
+        </g>
+        <g><title>C — la tête du fix, rejointe par master sans créer de commit</title>
+          <rect x="229" y="46" width="40" height="40" rx="6"/>
+          <text x="249" y="72">C</text>
+          <path class="wire" d="M229.42 66 H 195.02"/>
+          <polygon class="head" points="189.42 66 200.42 60.5 200.42 71.5"/>
+        </g>
+        <g><title>master — glissé sur C : fusion rapide, aucun commit créé</title>
+          <path class="dash dink" d="M399.42 66 H 275.02"/>
+          <polygon class="head" points="269.42 66 280.42 60.5 280.42 71.5"/>
+          <rect x="399.42" y="56" width="80" height="20" rx="3"/>
+          <text x="439.42" y="72">master</text>
+        </g>
+        <g><title>fix/toto — toujours sur C : les deux branches vivent le même commit</title>
+          <path class="dash dy" d="M379.42 12 H 259.4 Q 249.41 12 249.42 20.95 V 40.4"/>
+          <polygon class="head-y" points="249.42 46 243.91 35 254.91 35"/>
+          <rect class="yfeat" x="379.42" y="2" width="100" height="20" rx="3"/>
+          <text x="429.42" y="18">fix/toto</text>
+        </g>
+      </svg></figure></section><section class="slide"><h2><span class="number">10</span>Fusions — --no-ff</h2><div class="notes">
+      <ul>
+        <li><strong>Git crée un commit de fusion, même si l'avance rapide est possible.</strong> Ce commit a deux parents : l'ancienne tête de <code>master</code> et la tête de la branche intégrée.</li>
+        <li><strong>La structure de la branche reste visible dans l'historique.</strong> Le commit de fusion matérialise l'événement d'intégration ; dans cet exemple sans divergence, son contenu est identique à celui de la tête de branche.</li>
+      </ul>
+  </div><figure class="notes-figure"><svg class="mth notes-compact" viewBox="0 0 483 106" data-notes-figure="true" role="img" aria-label="Fusion --no-ff : D est créé malgré le fast-forward possible — deux parents (A et C), master glisse sur D, fix/toto reste visible sur C">
+        <g><title>A — dernier commit de master avant la fusion</title>
+          <rect x="69" y="62" width="40" height="40" rx="6"/>
+          <text x="89" y="88">A</text>
+          <path class="wire" d="M69.42 82 H 20.61"/>
+          <polygon class="head" points="15.01 82 26.01 76.5 26.01 87.5"/>
+        </g>
+        <g><title>B — premier commit de fix/toto, créé depuis A</title>
+          <rect class="yfeat" x="149" y="2" width="40" height="40" rx="6"/>
+          <text x="169" y="28">B</text>
+          <path class="ywire" d="M149.42 22.5 H 99.4 Q 89.42 22.5 89.42 32.5 V 56.4"/>
+          <polygon class="head-y" points="89.42 62 83.92 51 94.92 51"/>
+        </g>
+        <g><title>C — la tête de fix/toto : le second parent de D</title>
+          <rect class="yfeat" x="229" y="2" width="40" height="40" rx="6"/>
+          <text x="249" y="28">C</text>
+          <path class="ywire" d="M229.42 22.5 H 195.02"/>
+          <polygon class="head-y" points="189.42 22.5 200.42 17 200.42 28"/>
+        </g>
+        <g><title>D — commit de fusion à deux parents : la trace de l'intégration</title>
+          <rect class="rdash" x="302" y="62" width="40" height="40" rx="6"/>
+          <text x="322" y="88">D</text>
+        </g>
+        <g><title>D garde aussi A : son premier parent, par le fil rose</title>
+          <path class="wire" d="M302 82 H 115.02"/>
+          <polygon class="head" points="109.42 82 120.42 76.5 120.42 87.5"/>
+        </g>
+        <g><title>D garde C : le second parent — fix/toto et D pointent le même commit C (têtes empilées)</title>
+          <path class="dash dy" d="M379.42 22.5 H 281.42"/>
+          <path class="ywire" d="M322 62 V 32.5 Q 322 22.5 312 22.5 H 274.82"/>
+          <polygon class="head-y" points="269.42 22.5 280.42 17 280.42 28"/>
+        </g>
+        <g><title>master — sur D : --no-ff crée le commit de fusion malgré le fast-forward possible</title>
+          <path class="dash dink" d="M399.42 82 H 347.6"/>
+          <polygon class="head" points="342 82 353 76.5 353 87.5"/>
+          <rect x="399.42" y="72" width="80" height="20" rx="3"/>
+          <text x="439.42" y="88">master</text>
+        </g>
+        <g><title>fix/toto — toujours sur C : la branche reste visible</title>
+          <rect class="yfeat" x="379.42" y="12" width="100" height="20" rx="3"/>
+          <text x="429.42" y="28">fix/toto</text>
+        </g>
+      </svg></figure></section><section class="slide"><h2><span class="number">11</span>Fusions — --squash</h2><div class="notes">
+      <ul>
+        <li><strong>Git agrège les modifications de la branche dans un nouveau commit ordinaire, avec un seul parent.</strong> Les commits d'origine ne deviennent pas ses ancêtres et l'historique de <code>master</code> reste linéaire.</li>
+        <li><strong><code>git merge --squash</code> prépare les modifications dans l'index sans les valider.</strong> <code>git commit</code> crée ensuite le commit unique. Contrairement au <em>fast-forward</em>, il s'agit donc d'un nouveau commit, et non d'un simple déplacement de pointeur.</li>
+      </ul>
+  </div><figure class="notes-figure"><svg class="mth notes-compact" viewBox="0 0 483 106" data-notes-figure="true" role="img" aria-label="Fusion --squash : D contient le fruit du fix — un seul parent (A), commit fait à la main après merge --squash ; fix/toto reste entière sur C">
+        <g><title>A — dernier commit de master avant la fusion</title>
+          <rect x="69" y="62" width="40" height="40" rx="6"/>
+          <text x="89" y="88">A</text>
+          <path class="wire" d="M69.42 82 H 20.61"/>
+          <polygon class="head" points="15.01 82 26.01 76.5 26.01 87.5"/>
+        </g>
+        <g><title>B — premier commit de fix/toto, créé depuis A</title>
+          <rect class="yfeat" x="149" y="2" width="40" height="40" rx="6"/>
+          <text x="169" y="28">B</text>
+          <path class="ywire" d="M149.42 22.5 H 99.4 Q 89.42 22.5 89.42 32.5 V 56.4"/>
+          <polygon class="head-y" points="89.42 62 83.92 51 94.92 51"/>
+        </g>
+        <g><title>C — la tête de fix/toto : la branche garde la séquence complète</title>
+          <rect class="yfeat" x="229" y="2" width="40" height="40" rx="6"/>
+          <text x="249" y="28">C</text>
+          <path class="ywire" d="M229.42 22.5 H 195.02"/>
+          <polygon class="head-y" points="189.42 22.5 200.42 17 200.42 28"/>
+        </g>
+        <g><title>D — le fruit seul : un seul parent (A) — B, C inatteignables partant de D</title>
+          <rect class="rdash" x="302" y="62" width="40" height="40" rx="6"/>
+          <text x="322" y="88">D</text>
+        </g>
+        <g><title>D garde A comme unique parent — aucun fil vers C : le squash applique le changement cumulatif</title>
+          <path class="wire" d="M302 82 H 115.02"/>
+          <polygon class="head" points="109.42 82 120.42 76.5 120.42 87.5"/>
+        </g>
+        <g><title>fix/toto — toujours sur C : la branche reste visible, séquence B puis C intacte</title>
+          <path class="dash dy" d="M379.42 22.5 H 274.82"/>
+          <polygon class="head-y" points="269.42 22.5 280.42 17 280.42 28"/>
+          <rect class="yfeat" x="379.42" y="12" width="100" height="20" rx="3"/>
+          <text x="429.42" y="28">fix/toto</text>
+        </g>
+        <g><title>master — sur D : merge --squash stage le fruit, le commit se fait à la main</title>
+          <path class="dash dink" d="M399.42 82 H 347.6"/>
+          <polygon class="head" points="342 82 353 76.5 353 87.5"/>
+          <rect x="399.42" y="72" width="80" height="20" rx="3"/>
+          <text x="439.42" y="88">master</text>
+        </g>
+      </svg></figure></section><section class="slide"><h2><span class="number">12</span>Mise à jour</h2><div class="notes">
+      <ul>
+        <li><strong>La branche parente peut avancer pendant que nous travaillons.</strong> Notre branche contient alors ses propres commits, mais pas les nouveaux commits de sa parente : les deux historiques ont divergé.</li>
+        <li><strong>Mettre à jour sa branche consiste à intégrer ces nouveaux changements avant la réintégration finale.</strong> Cela permet de découvrir les conflits et de tester la combinaison des deux évolutions pendant que le contexte est encore frais.</li>
+        <li><strong>Deux méthodes permettent cette mise à jour :</strong> créer un commit de fusion dans notre branche ou rejouer nos commits sur la nouvelle tête de la parente avec un rebase. Le choix dépend notamment de l'historique souhaité et des conventions de l'équipe.</li>
+      </ul>
+  </div></section><section class="slide"><h2><span class="number">13</span>Mise à jour — merge</h2><div class="notes">
+      <ul>
+        <li><strong>La commande s'exécute depuis la branche à mettre à jour.</strong> Sur <code>fix/toto</code>, <code>git merge master</code> intègre <code>master</code> dans <code>fix/toto</code>, et non l'inverse : <code>master</code> ne change pas.</li>
+        <li><strong>Git crée un commit de récupération à deux parents :</strong> l'ancienne tête de notre branche et la tête actuelle de <code>master</code>. Après cette fusion, notre branche contient à la fois ses commits et ceux de <code>master</code>.</li>
+        <li><strong>Les conflits éventuels se résolvent comme dans une fusion classique.</strong> Après édition, <code>git add</code> marque les fichiers résolus et <code>git commit</code> termine la récupération.</li>
+        <li><strong>Les commits existants conservent leur identité.</strong> Le merge ajoute un événement d'intégration dans l'historique, sans recréer les commits de la branche ; le rebase de la slide suivante procède différemment.</li>
+      </ul>
+  </div></section><section class="slide"><h2><span class="number">14</span>Mise à jour — rebase</h2><div class="notes">
+      <ul>
+        <li><strong>Depuis notre branche, <code>git rebase master</code> rejoue les commits de notre branche depuis la nouvelle tête de <code>master</code>.</strong> Git applique successivement le delta de chacun de nos commits, dans leur ordre d'origine.</li>
+        <li><strong>Le rebase crée de nouveaux commits.</strong> Ils portent les mêmes modifications que les originaux, mais ont une nouvelle base et de nouveaux identifiants. La tête de branche est ensuite déplacée vers cette nouvelle série ; les originaux restent temporairement retrouvables dans le <code>reflog</code>.</li>
+        <li><strong>Notre branche contient alors les commits de <code>master</code>, suivis des nôtres.</strong> L'historique est linéaire et une intégration ultérieure dans <code>master</code> pourra souvent se faire en <em>fast-forward</em>.</li>
+        <li><strong>Un conflit peut survenir pendant le rejeu de chaque commit.</strong> Après avoir résolu le fichier et exécuté <code>git add</code>, on utilise <code>git rebase --continue</code> pour poursuivre l'opération, et non un <code>git commit</code> classique. <code>git rebase --abort</code> permet d'annuler le rebase et de revenir à son état initial.</li>
+      </ul>
+  </div></section><section class="slide"><h2><span class="number">15</span>Le quotidien GitLab</h2><div class="notes">
+      <ul>
+        <li><strong>Une merge request (MR) est une demande auprès de GitLab d'intégrer notre branche dans une branche publique (ici <code>main</code>).</strong> GitLab applique la méthode autorisée par le projet et les options choisies dans la MR ; ce n'est pas un <code>git merge</code> exécuté dans notre dépôt local.</li>
+        <li><strong>La branche doit pouvoir être intégrée selon la politique du projet.</strong> Si GitLab refuse une fusion rapide, il faut d'abord mettre à jour la branche, par exemple avec un rebase, puis pousser la nouvelle version avant de redemander l'intégration.</li>
+        <li><strong>Avec l'option squash, GitLab crée un commit unique sur la branche cible.</strong> Les commits d'origine ne deviennent pas ses ancêtres. La suppression de la branche distante ensuite proposée ne supprime pas la branche locale.</li>
+        <li><strong>Le dépôt local doit ensuite être resynchronisé.</strong> Un <code>git pull</code> sur la branche cible récupère le commit créé par GitLab, généralement par <em>fast-forward</em>.</li>
+        <li><strong>La branche locale peut enfin être supprimée après vérification.</strong> Après un squash, <code>git branch -d</code> peut refuser car le nouveau commit n'a pas les commits d'origine parmi ses ancêtres. Après avoir vérifié que les modifications sont bien intégrées, <code>git branch -D</code> supprime la branche locale.</li>
+      </ul>
+  </div></section><section class="slide"><h2><span class="number">16</span>Branches partagées</h2><div class="notes">
+      <ul>
+        <li><strong>Pousser des commits les rend accessibles aux autres personnes.</strong> Elles peuvent les récupérer et commencer à construire leur propre travail au-dessus ; ces commits ne sont donc plus seulement les nôtres.</li>
+        <li><strong>On peut rebaser <em>localement</em> une branche déjà poussée, mais le push ordinaire est ensuite refusé.</strong> La nouvelle série de commits ne prolonge plus l'ancienne. Git refuse de remplacer silencieusement l'histoire publiée, sans savoir si d'autres personnes l'ont déjà récupérée.</li>
+        <li><strong>On peut forcer le push, mais cela ne réécrit pas les dépôts des autres développeurs !</strong> Il déplace seulement le pointeur de la branche distante. Les personnes qui avaient récupéré l'ancienne version devront réconcilier leur travail avec la nouvelle ; cette opération doit donc être coordonnée.</li>
+        <li><strong>La règle d'or protège le travail partagé : ne pas réécrire une branche publique sans accord explicite.</strong> Si l'équipe choisit de le faire, chacun doit être prévenu pour récupérer la nouvelle version sans perdre son propre travail.</li>
+      </ul>
+  </div></section></body></html>
