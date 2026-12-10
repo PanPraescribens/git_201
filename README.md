@@ -15,17 +15,16 @@ divers/      → l'environnement de travail, scripts utiles
 
 ### Lire le cours
 
-Chaque leçon publiée possède son dossier dans `cours/`. Les notes de cours sont fournies dans `notes.pdf`,
-pour réviser ou imprimer. Lorsque la présentation HTML est disponible, comme dans `cours/lecon-03/`,
-le dossier contient également :
+Chaque leçon possède son dossier dans `cours/`, avec la même structure :
 
 - `index.html` — la présentation animée, à ouvrir dans votre navigateur ;
+- `notes.pdf` — les notes de cours, pour réviser ou imprimer ;
 - `notes.html` — les mêmes notes dans le navigateur ;
-- `dist/` — les fichiers techniques de la présentation, fournis pour fonctionner hors ligne.
+- `dist/` — les fichiers techniques de la présentation, fournis pour fonctionner hors ligne ;
+- `img/` si nécessaire — les images utilisées par la présentation.
 
 Ouvrez `index.html` puis utilisez les flèches du clavier pour avancer ou revenir dans les animations.
-Les notes de cours reprennent et expliquent les notions du support. Les anciens PPTX et les PDF de slides
-sont conservés comme versions statiques ou historiques.
+Les notes de cours reprennent et expliquent les notions du support, séparément des notes de présentation.
 
 ## Mise en route (une fois pour toutes)
 

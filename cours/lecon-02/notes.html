@@ -1,0 +1,116 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Git 201 — Leçon 2 — Notes de cours</title><style>@page { size: A4; margin: 16mm 18mm; }
+:root { color-scheme: light; --ink:#20242a; --accent:#c0392b; --dim:#5a6069; --code-bg:#f0f0ee; --code-fg:#0e6b3a; }
+* { box-sizing: border-box; }
+body { max-width: 850px; margin: 32px auto; padding: 0 24px; color:var(--ink); background:white;
+       font: 16px/1.5 "Segoe UI",system-ui,sans-serif; }
+h1 { color:var(--accent); font-size:30px; margin:0 0 4px; }
+.subtitle { color:var(--dim); margin:0 0 28px; }
+.slide { margin:0 0 24px; break-inside:avoid; page-break-inside:avoid; }
+.slide h2 { color:var(--accent); font-size:20px; margin:0 0 8px; padding-bottom:5px; border-bottom:2px solid #e4e1da; }
+.number { display:inline-block; min-width:32px; color:var(--dim); font-variant-numeric:tabular-nums; }
+ul { margin:0; padding-left:24px; }
+li { margin:5px 0; }
+code { background:var(--code-bg); color:var(--code-fg); border:1px solid #d8d8d4;
+       border-radius:4px; padding:1px 5px; font-family:"Cascadia Code",Consolas,monospace; font-weight:700; }
+@media print { body { max-width:none; margin:0; padding:0; font-size:11pt; }
+  .slide { margin-bottom:18px; } .slide h2 { font-size:15pt; } }</style><style></style></head><body><h1>Git 201 — Leçon 2 — Notes de cours</h1><p class="subtitle">Notes destinées aux étudiants</p><section class="slide"><h2><span class="number">01</span>Corriger ses erreurs</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Cette leçon présente des méthodes pour diagnostiquer et corriger les erreurs courantes avec Git.</strong> L’objectif est de comprendre les commandes et leurs effets avant de les utiliser.</li>
+      <li><strong>La méthode dépend de la portée de l’erreur.</strong> On distingue les corrections dans l’historique local, les déplacements entre branches et les corrections d’un historique déjà partagé.</li>
+      <li><strong>Un conflit n’est pas nécessairement une erreur.</strong> Il signale que Git ne peut pas réunir automatiquement des modifications concurrentes et qu’une décision humaine est nécessaire.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">02</span>Les problèmes à régler</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Une erreur dans le dernier commit local peut être corrigée par remplacement.</strong> <code>git commit --amend</code> crée un nouveau commit, tandis que <code>git reset --soft</code> permet de démonter le commit avant d’en créer un autre.</li>
+      <li><strong>Un travail effectué sur la mauvaise branche doit être déplacé ou transporté.</strong> Selon la situation, on utilise des pointeurs de branches, <code>reset</code> et <code>stash</code>.</li>
+      <li><strong>Une erreur déjà partagée appelle une correction additive.</strong> <code>git revert</code> ajoute un commit qui inverse les modifications fautives sans retirer le commit d’origine.</li>
+      <li><strong>La restauration d’un seul fichier est un cas distinct.</strong> Elle ne nécessite pas de déplacer une branche : il faut identifier la version recherchée, puis la copier dans le répertoire de travail et l’index.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">03</span>Git ne modifie jamais un commit</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Un commit regroupe notamment un arbre de fichiers, ses parents, son auteur, des dates et un message.</strong> La commande <code>git cat-file</code> permet d’examiner ces informations.</li>
+      <li><strong>L’identifiant d’un commit est calculé à partir de son contenu.</strong> Modifier le message, l’arbre ou un parent produit donc un identifiant différent : c’est un nouveau commit.</li>
+      <li><strong>Git ne modifie pas un commit existant.</strong> Les opérations comme <code>amend</code> ou <code>rebase</code> créent des commits de remplacement, puis déplacent les références concernées.</li>
+      <li><strong>Déplacer une branche ne détruit pas immédiatement les anciens commits.</strong> Ils peuvent rester présents localement et être retrouvés avec le <code>reflog</code>, jusqu’à leur expiration ou leur nettoyage.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">04</span>Voyager dans le temps</h2>
+<div class="notes">
+    <ul>
+      <li><strong><code>git log</code> montre les commits accessibles depuis une référence.</strong> Il suit les liens entre parents et présente l’historique des branches, qui peut être partagé avec un dépôt distant.</li>
+      <li><strong><code>git reflog</code> enregistre les déplacements locaux de HEAD et de certaines références.</strong> Il permet notamment de retrouver des commits abandonnés après un <code>reset</code> ou un <code>amend</code>. Il n’est pas partagé et ses entrées peuvent expirer.</li>
+      <li><strong>Les références donnent des coordonnées dans l’historique.</strong> Un hash identifie un commit, <code>HEAD~1</code> désigne le premier parent de HEAD, <code>HEAD@{n}</code> une ancienne position de HEAD dans le <code>reflog</code> et <code>ORIG_HEAD</code> une position enregistrée avant certaines opérations.</li>
+      <li><strong><code>git rev-parse</code> traduit une référence en identifiant de commit.</strong> Cette vérification permet de confirmer la cible avant une opération de récupération.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">05</span>Erreur de commit</h2>
+<div class="notes">
+    <ul>
+      <li><strong><code>git commit --amend</code> remplace le commit situé à la tête de la branche.</strong> Le nouveau commit conserve le même parent, mais son message ou son contenu corrigé lui donne un nouvel identifiant.</li>
+      <li><strong><code>git reset --soft HEAD~1</code> offre une autre manière de reprendre le dernier commit.</strong> La branche recule d’un commit, tandis que l’index et le répertoire de travail conservent les modifications. On peut alors les corriger et créer un nouveau commit.</li>
+      <li><strong>Ces deux méthodes modifient la tête visible de la branche.</strong> On les utilise sur un historique local, ou sur un historique partagé uniquement avec une coordination explicite de l’équipe.</li>
+      <li><strong>L’ancien commit reste temporairement récupérable.</strong> Le <code>reflog</code> permet de retrouver son identifiant tant que l’entrée correspondante existe.</li>
+      <li><strong>Pour information, <code>amend</code> préserve par défaut l’auteur et sa date.</strong> Le committer correspond à la personne qui effectue le remplacement. Un <code>reset --soft</code> suivi d’un nouveau commit utilise par défaut l’auteur courant et une nouvelle date.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">06</span>Les dimensions parallèles</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Tout ce que Git stocke à propos d’une branche est sa tête, le dernier commit en date.</strong> Le reste est reconstitué au besoin, en remontant de parent en parent.</li>
+      <li><strong>Un commit n’appartient pas exclusivement à une branche.</strong> Il peut être accessible depuis plusieurs références. Chaque branche peut faire avancer sa propre tête indépendamment des autres.</li>
+      <li><strong>Le parcours des parents permet de comparer les branches.</strong> Il sert à trouver leur ancêtre commun avant une fusion et à déterminer les commits qu’un rebase doit rejouer avant de déplacer la tête de branche.</li>
+      <li><strong>HEAD indique généralement la branche courante.</strong> Un nouveau commit fait avancer cette branche, sans déplacer les autres.</li>
+      <li><strong><code>git switch</code> change de branche.</strong> HEAD pointe alors sur la branche choisie et Git adapte le répertoire de travail à sa tête. Pour cet usage, <code>switch</code> est plus explicite que la commande polyvalente <code>checkout</code>.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">07</span>Travail sur la mauvaise branche</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Il faut d’abord créer la nouvelle branche sur le commit à conserver.</strong> <code>git branch feat</code> fait pointer <code>feat</code> sur le même commit que la branche courante, sans changer de branche.</li>
+      <li><strong>On fait ensuite revenir la tête de <code>master</code> sur son commit précédent.</strong> <code>git reset --hard &lt;cible&gt;</code> déplace <code>master</code> et HEAD, qui lui est attaché, puis aligne l’index et l’espace de travail sur cette cible. Le commit contenant notre travail reste accessible grâce à <code>feat</code>.</li>
+      <li><strong>On bascule sur la nouvelle branche avec <code>git switch feat</code>, ce qui a pour effet de remettre nos modifications dans l’espace de travail.</strong> HEAD étant désormais sur <code>feat</code>, nos prochains commits seront dans la bonne branche.</li>
+      <li><strong>L’ordre des opérations est essentiel.</strong> La branche doit être créée avant le <code>reset</code>. Il faut aussi vérifier la branche courante et l’absence de modifications non commitées qu’un <code>--hard</code> ferait disparaître.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">08</span>Les trois profondeurs de <code>reset</code></h2>
+<div class="notes">
+    <ul>
+      <li><strong><code>git reset</code> déplace la tête de la branche courante vers un commit cible.</strong> HEAD suit cette branche. L’option choisie détermine le sort de l’index et du répertoire de travail.</li>
+      <li><strong><code>--soft</code> ne déplace que la tête de branche.</strong> L’index et le répertoire de travail restent inchangés : les modifications des commits retirés de la branche restent prêtes à être commitées, vous permettant par exemple de faire un squash.</li>
+      <li><strong><code>--mixed</code>, le mode par défaut, aligne aussi l’index sur la cible.</strong> Le répertoire de travail reste inchangé ; les modifications apparaissent comme non indexées.</li>
+      <li><strong><code>--hard</code> déplace la tête et aligne l’index ainsi que les fichiers suivis sur la cible.</strong> Il peut faire disparaître des modifications non commitées. Les fichiers non suivis ne sont pas supprimés par cette commande.</li>
+      <li><strong>Les anciens commits peuvent être retrouvés, pas les modifications écrasées.</strong> Le <code>reflog</code> et parfois <code>ORIG_HEAD</code> aident à restaurer une ancienne tête. Avant un <code>--hard</code>, il faut vérifier l’état du dépôt et conserver le travail nécessaire avec un commit ou un <code>stash</code>.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">09</span>Mauvaise branche avec divergence</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Lorsque la branche cible a divergé, un simple déplacement de tête ne suffit plus.</strong> Il faut transporter les modifications sans écraser le travail propre à la cible.</li>
+      <li><strong><code>git reset --soft</code> regroupe les modifications à transporter dans l’index.</strong> Les commits quittent la branche courante, mais leur contenu reste préparé. Leur découpage initial n’est pas conservé par cette méthode.</li>
+      <li><strong><code>git stash</code> met ces modifications de côté pendant le changement de branche.</strong> Après <code>git switch</code>, <code>git stash pop</code> les réapplique sur la cible. Par défaut, le <code>stash</code> n’inclut pas les fichiers non suivis ; l’option <code>--index</code> permet de restaurer aussi la distinction entre index et répertoire de travail.</li>
+      <li><strong>Il reste ensuite à vérifier et à committer le résultat.</strong> <code>git add</code> prépare les modifications et un nouveau commit les enregistre sur la bonne branche. Les anciens commits restent temporairement retrouvables avec le <code>reflog</code>.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">10</span>L’erreur déjà propagée</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Un historique partagé ne doit pas être réécrit sans coordination.</strong> D’autres clones peuvent déjà contenir le commit fautif et avoir construit du travail au-dessus.</li>
+      <li><strong><code>git revert</code> ajoute un commit qui inverse les modifications d’un commit antérieur.</strong> Le commit fautif et sa correction restent tous deux dans l’historique ; les autres développeurs récupèrent simplement ce nouveau commit.</li>
+      <li><strong>Git calcule l’inverse du diff entre le commit fautif et son parent.</strong> Cette inversion est appliquée à l’état actuel. Les modifications ultérieures sont conservées, mais elles peuvent provoquer un conflit si elles touchent les mêmes lignes.</li>
+      <li><strong><code>revert</code> et <code>reset</code> ne répondent pas au même besoin.</strong> <code>reset</code> déplace la tête de branche et retire des commits de son historique visible ; <code>revert</code> fait avancer la branche avec une correction.</li>
+      <li><strong><code>git revert --no-commit</code> permet de contrôler la correction avant de la valider.</strong> On peut examiner l’index, tester le résultat, puis créer le commit. Pour une petite erreur, une correction manuelle suivie d’un commit peut aussi être plus claire.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">11</span>Récupérer une ancienne version d’un fichier</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Il faut d’abord identifier le commit qui contient la version recherchée.</strong> <code>git log --oneline -- fichier</code> liste les commits qui ont modifié ce fichier ; <code>git blame fichier</code> associe chaque ligne au dernier commit qui l’a modifiée.</li>
+      <li><strong>D’autres options peuvent préciser la recherche.</strong> <code>git log -S 'texte' -- fichier</code> repère les commits où une chaîne apparaît ou disparaît, et <code>git log -p -- fichier</code> affiche les modifications détaillées.</li>
+      <li><strong><code>git checkout hash -- fichier</code> restaure une version sans déplacer HEAD.</strong> Le fichier est copié dans le répertoire de travail et dans l’index. La commande moderne équivalente est <code>git restore --source=hash --staged --worktree -- fichier</code>.</li>
+      <li><strong>La restauration devient un nouveau commit.</strong> Elle ne retire aucune version de l’historique. Si la cible choisie n’est pas la bonne, on peut recommencer avec un autre identifiant.</li>
+      <li><strong>Les interfaces graphiques peuvent faciliter cette recherche.</strong> Elles présentent visuellement l’historique et le <code>blame</code>, en s’appuyant sur les mêmes informations que les commandes Git.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">12</span>Résumé</h2>
+<div class="notes">
+    <ul>
+      <li><strong><code>reset</code> déplace la tête de la branche courante ; <code>switch</code> change la branche indiquée par HEAD.</strong> <code>checkout</code> peut aussi changer de branche ou restaurer un fichier, mais ses différents usages doivent être distingués.</li>
+      <li><strong>Chaque outil correspond à une portée de correction.</strong> <code>amend</code> reprend le dernier commit local, <code>reset</code> et <code>stash</code> déplacent du travail, <code>revert</code> corrige un historique partagé et <code>restore</code> récupère un fichier.</li>
+      <li><strong>Le <code>reflog</code> facilite la récupération de commits disparus du <code>log</code>.</strong> Il ne remplace ni une sauvegarde ni la prudence avant <code>reset --hard</code>, qui peut faire disparaître du travail non commité.</li>
+      <li><strong>Le <code>rebase</code> va encore plus loin dans l’étendue des corrections.</strong> Il modifie des branches entières, par exemple dans la situation de la slide 9. Son fonctionnement est détaillé dans la leçon 3.</li>
+    </ul>
+  </div></section></body></html>

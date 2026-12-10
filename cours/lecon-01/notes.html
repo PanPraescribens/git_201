@@ -1,0 +1,85 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Git 201 — Leçon 1 — Notes de cours</title><style>@page { size: A4; margin: 16mm 18mm; }
+:root { color-scheme: light; --ink:#20242a; --accent:#c0392b; --dim:#5a6069; --code-bg:#f0f0ee; --code-fg:#0e6b3a; }
+* { box-sizing: border-box; }
+body { max-width: 850px; margin: 32px auto; padding: 0 24px; color:var(--ink); background:white;
+       font: 16px/1.5 "Segoe UI",system-ui,sans-serif; }
+h1 { color:var(--accent); font-size:30px; margin:0 0 4px; }
+.subtitle { color:var(--dim); margin:0 0 28px; }
+.slide { margin:0 0 24px; break-inside:avoid; page-break-inside:avoid; }
+.slide h2 { color:var(--accent); font-size:20px; margin:0 0 8px; padding-bottom:5px; border-bottom:2px solid #e4e1da; }
+.number { display:inline-block; min-width:32px; color:var(--dim); font-variant-numeric:tabular-nums; }
+ul { margin:0; padding-left:24px; }
+li { margin:5px 0; }
+code { background:var(--code-bg); color:var(--code-fg); border:1px solid #d8d8d4;
+       border-radius:4px; padding:1px 5px; font-family:"Cascadia Code",Consolas,monospace; font-weight:700; }
+@media print { body { max-width:none; margin:0; padding:0; font-size:11pt; }
+  .slide { margin-bottom:18px; } .slide h2 { font-size:15pt; } }</style><style></style></head><body><h1>Git 201 — Leçon 1 — Notes de cours</h1><p class="subtitle">Notes destinées aux étudiants</p><section class="slide"><h2><span class="number">02</span>Introduction</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Un système de gestion de version conserve l’historique des modifications.</strong> Il permet de comparer les états successifs du projet et de retrouver un état antérieur.</li>
+      <li><strong>Un commit enregistre un état du projet avec un identifiant et un message.</strong> Ses liens avec les commits précédents forment l’historique.</li>
+      <li><strong>Git est décentralisé.</strong> Chaque clone contient un dépôt et son historique ; les dépôts distants permettent d’échanger des commits.</li>
+      <li><strong>Le cours utilise la ligne de commande pour comprendre les opérations.</strong> Il porte sur des problèmes courants, leurs solutions et les pratiques qui permettent de les éviter.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">03</span>Développement solo avant Git</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Le retour en arrière reposait sur des actions manuelles.</strong> On annulait les dernières modifications ou on conservait plusieurs copies d’un fichier, sans historique structuré.</li>
+      <li><strong>L’expérimentation passait par la duplication.</strong> Copier un fichier ou un répertoire permettait d’essayer une variante sans modifier l’original. La comparaison et la réintégration des modifications restaient manuelles.</li>
+      <li><strong>La sauvegarde et le versionnement répondent à deux besoins différents.</strong> La règle 3-2-1 vise à éviter la perte des données : au moins trois copies, sur deux supports différents, dont une copie hors site.</li>
+      <li><strong>Git est surtout adapté aux fichiers texte.</strong> Il facilite le suivi et la comparaison de leurs modifications. Les fichiers binaires, comme les images ou les présentations, peuvent être versionnés, mais leurs changements sont moins faciles à examiner.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">04</span>Développement en équipe avant Git</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Le travail en équipe exige une organisation des modifications simultanées.</strong> Les partages de fichiers et les transferts manuels ne permettent pas toujours d’identifier qui a modifié quoi, ni de réunir les contributions sans risque d’écrasement.</li>
+      <li><strong>Les outils ne remplacent pas la communication.</strong> Plus une ressource est partagée, plus l’équipe doit définir des règles de travail et signaler les modifications qui affectent les autres.</li>
+      <li><strong>Une version déployée doit pouvoir être rattachée à son code source.</strong> Conserver des archives datées répond partiellement à ce besoin. Un identifiant de version précis permet de retrouver exactement le code livré.</li>
+      <li><strong>Git formalise des pratiques qui existaient déjà.</strong> Il remplace les copies et les archives manuelles par des opérations adaptées, sans supprimer le besoin d’organisation et de communication.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">05</span>Git reprend ces solutions</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Une branche isole une ligne de développement.</strong> Elle remplace les copies de répertoires utilisées pour expérimenter ou développer une variante.</li>
+      <li><strong>Un commit conserve un état identifiable du projet.</strong> Il permet de retrouver les modifications effectuées et sert de base aux opérations de restauration ou d’annulation.</li>
+      <li><strong>Un dépôt distant facilite la collaboration et la conservation hors site.</strong> La commande <code>push</code> y envoie des commits ; les branches organisent les travaux avant leur réunion.</li>
+      <li><strong>Un tag associe un nom à une version précise.</strong> Il permet notamment de retrouver le code source correspondant à une version livrée.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">06</span>Opérations quotidiennes</h2>
+<div class="notes">
+    <ul>
+      <li><strong>L’utilisation quotidienne de Git reste simple avec des règles de travail claires.</strong> Des modifications bien délimitées, du code modulaire et une communication régulière réduisent les difficultés.</li>
+      <li><strong>Un commit doit représenter une modification compréhensible.</strong> Accumuler plusieurs changements sans lien dans un même commit complique la relecture de l’historique et les corrections.</li>
+      <li><strong>Les difficultés augmentent lorsque plusieurs personnes modifient les mêmes fichiers.</strong> Une mauvaise synchronisation ou des changements non signalés peuvent produire des conflits et des erreurs d’intégration.</li>
+      <li><strong>La compréhension de Git vient aussi de l’expérimentation.</strong> Les exercices permettent de provoquer des erreurs sans conséquence, puis d’apprendre à les diagnostiquer et à les corriger.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">07</span>Gestion des fichiers suivis</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Git distingue le répertoire de travail et l’index.</strong> Le répertoire contient les fichiers sur lesquels on travaille ; l’index contient les modifications préparées pour le prochain commit.</li>
+      <li><strong><code>git add</code> ajoute explicitement des modifications à l’index.</strong> Cette sélection permet de choisir ce qui entrera dans le commit, plutôt que d’enregistrer automatiquement tous les fichiers présents.</li>
+      <li><strong>L’index conserve l’état ajouté au moment de la commande.</strong> Si le fichier est modifié entre le <code>add</code> et le <code>commit</code>, la nouvelle version n’est pas indexée : il faut exécuter de nouveau <code>git add</code> pour l’inclure.</li>
+      <li><strong>Il faut vérifier ce qui est préparé avant de committer.</strong> <code>git status</code> affiche l’état des fichiers et <code>git diff --cached</code> montre les modifications présentes dans l’index.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">08</span>Fichiers non désirés</h2>
+<div class="notes">
+    <ul>
+      <li><strong>Le fichier vient seulement d’être ajouté à l’index et n’a pas encore été commité.</strong> <code>git restore --staged</code>, <code>git reset HEAD -- fichier</code> ou <code>git rm --cached</code> permettent de le retirer de l’index tout en conservant le fichier sur le disque.</li>
+      <li><strong>Le commit a eu lieu localement, mais n’a pas encore été partagé.</strong> <code>git reset</code> peut retirer le commit de la branche ; l’option choisie détermine ce qui reste dans l’index et dans l’espace de travail. Si l’erreur concerne seulement le dernier commit, <code>git commit --amend</code> permet de le remplacer.</li>
+      <li><strong>On veut retirer le fichier des prochaines versions sans réécrire l’historique.</strong> <code>git rm</code> supprime le fichier de l’espace de travail et de l’index. Le commit suivant enregistre cette suppression, que le fichier ait déjà été poussé ou non.</li>
+      <li><strong>Les anciennes versions restent dans l’historique.</strong> La suppression du fichier n’efface pas son contenu des commits précédents. Un secret commité doit donc être révoqué ou remplacé, même après un <code>git rm</code>.</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">09</span>Prévention avec `.gitignore`</h2>
+<div class="notes">
+    <ul>
+      <li><strong><code>.gitignore</code> empêche l’ajout accidentel de fichiers dans le dépôt, via une liste de filtres.</strong> Très utile pour ignorer les fichiers binaires de compilation, les fichiers temporaires, et bien sûr les secrets !</li>
+    </ul>
+  </div></section><section class="slide"><h2><span class="number">10</span>Retour en arrière</h2>
+<div class="notes">
+    <ul>
+      <li><strong>La correction dépend de l’étape atteinte par l’erreur.</strong> Une modification indexée, un commit local et un commit intégré puis partagé ne se traitent pas avec la même commande.</li>
+      <li><strong>Plus une erreur est corrigée tôt, plus la correction est simple.</strong> Avant le <code>push</code>, l’historique reste local. Après le partage, d’autres personnes peuvent déjà avoir récupéré le commit : on privilégie une correction qui ajoute un nouveau commit.</li>
+      <li><strong>Le temps écoulé complique également la récupération.</strong> Il faut retrouver le commit concerné et comprendre les modifications effectuées depuis.</li>
+      <li><strong>Le <code>reflog</code> aide à retrouver des commits qui ne sont plus référencés par une branche.</strong> Il conserve localement la trace des déplacements de références.</li>
+    </ul>
+  </div></section></body></html>

@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Git 201 — Leçon 2</title>
+<link rel="stylesheet" href="dist/reveal.css">
+<style>
+  /* Thème Git 201 — clair haute-contraste par défaut (projecteurs IUT) ;
+     le bouton ⚙/🌙 en haut à gauche bascule en sombre (choix mémorisé). */
+  :root, html.light { --bg:#ffffff; --fg:#111418; --accent:#c0392b; --branch2:#2471a3; --branch3:#1e8449; --code-bg:#f0f0ee; --code-fg:#0e6b3a; --dim:#5a6069; --page:#d9d6cd; }
+  html.dark { --bg:#1d2229; --fg:#e8e6e3; --accent:#f39c12; --branch2:#5dade2; --branch3:#58d68d; --code-bg:#2b323b; --code-fg:#7ec699; --dim:#9aa4ae; --page:#14171c; }
+  /* reveal.js (mode non-embedded) pose la classe .reveal-viewport SUR body et lui
+     donne background-color:#fff via reveal.css → canvas blanc dans les deux thèmes.
+     On peint donc la couleur de page directement dessus (les variables basculent
+     avec html.dark). La carte slide (--bg) est peinte sur les sections. */
+  .reveal-viewport { background: var(--page); }
+  body { background: var(--page); }
+  /* pas de fondu des fonds de slide : coupe franche, sinon la page transparaît pendant la transition */
+  .reveal .slide-background { transition: none; }
+  /* Le système de fonds de reveal peint des calques BLANCS à la taille du viewport
+     (pas du bloc) — il recouvrait la page et les cadres. On le coupe et on peint
+     le bloc nous-mêmes sur les sections. */
+  .reveal .backgrounds { display: none !important; }
+  .reveal .slides section { background: var(--bg); }
+  .reveal { font-family: "Segoe UI", system-ui, sans-serif; font-size: 52px; font-weight: 400; color: var(--fg); }
+  .reveal .slides { text-align: left; }
+  .reveal .slides section { padding: 56px 72px; box-sizing: border-box; height: 100%; border-radius: 8px; }
+  /* flex avec la même spécificité que reveal.css (.slides>section.present), sinon display:block gagne */
+  .reveal .slides>section.present { display: flex; flex-direction: column; justify-content: center; }
+  .reveal aside.notes { display: none; }
+  .reveal .slides section.hero { text-align: center; }
+  .reveal .slides section.hero h1 { font-size: 3em; margin-bottom: .4em; }
+  .reveal .slides section.hero p { font-size: 1.4em; font-weight: 600; }
+  .reveal .slides section.hero p.dim { font-size: 1.2em; font-weight: 400; }
+  /* Cadres décoratifs : graphe git stylisé, aux marges de la page, couleur du thème */
+  /* Cadres désactivés pour l'instant (détail à reprendre plus tard) */
+  .frame { display: none; }
+  .frame.left { left: 0; }
+  .frame.right { right: 0; }
+  .reveal img.exhibit { border-radius: 8px; padding: 14px;
+    background: #fdf6e3; border: 1px solid #d8d8d4; }
+  .split { display: flex; gap: 56px; align-items: flex-start; }
+  .split > .txt { flex: 1; min-width: 0; max-width: 62%; }
+  /* le graphe : toute la hauteur du slide, centré verticalement, ancré à droite */
+  /* le schéma : centré dans la moitié droite, verticalement aussi */
+  .split > .exhibit { flex: 1; display: flex; align-items: center; justify-content: center;
+    position: static; align-self: stretch; margin: 0; }
+  .exhibit img { display: block; height: 100%; width: auto; max-height: none;
+    border-radius: 24px; box-shadow: 0 8px 40px rgba(0,0,0,.4); }
+  /* Carte « anatomie d'un commit » (slide 3) — premier atome du langage visuel :
+     rect à coins arrondis + lignes mono, couleurs du thème (var(), donc via CSS,
+     pas en attributs de présentation où var() ne marche pas). */
+  .commit-card rect { fill: var(--code-bg); stroke: var(--dim); stroke-width: 2; }
+  .commit-card text.lbl { fill: var(--dim); font-size: 26px; }
+  .commit-card text.val { font-family: "Cascadia Code", Consolas, monospace; font-size: 36px; fill: var(--fg); }
+  .commit-card text.hash { font-family: "Cascadia Code", Consolas, monospace; fill: var(--accent); font-weight: 700; font-size: 40px; }
+  .commit-card text.parent-hash { fill: var(--branch2); }
+  .commit-card text.tree-hash { fill: var(--dim); }
+  .commit-card text.msg { fill: var(--fg); font-size: 40px; }
+  .commit-card line.sep { stroke: var(--dim); stroke-width: 2; stroke-dasharray: 8 6; }
+  /* Chronologies log vs reflog (slide 4) — même dépôt, deux vues */
+  .chrono-row { display: flex; gap: 40px; justify-content: center; margin-top: 10px; }
+  /* table de correspondance au-dessus de chaque schéma : même largeur (660), centrée.
+     Marge haute nulle — .reveal .chrono-col table bat .reveal table : même spécificité,
+     l'ordre du fichier faisait gagner la générique (d'où le « padding en haut »). */
+  .chrono-col { display: flex; flex-direction: column; }
+  .reveal .chrono-col table { width: 100%; margin: 0 0 .2em 0; }
+  .chrono-col th, .chrono-col td { text-align: center; }
+  .chrono rect.pane { fill: var(--code-bg); stroke: var(--dim); stroke-width: 2; }
+  .chrono path.trunk, .chrono path.stem { fill: none; stroke: var(--branch2); stroke-width: 4; }
+  .chrono path.trunk-dim { fill: none; stroke: var(--dim); stroke-width: 4; }
+  .chrono path.branch, .chrono path.off { fill: none; stroke: var(--dim); stroke-width: 3; }
+  /* mouvement du panier (stash pop) : trait épais + grosse tête, distincte des pointeurs */
+  .chrono path.move { fill: none; stroke: var(--dim); stroke-width: 6; }
+  .chrono circle.on { fill: var(--branch2); }
+  .chrono circle.side, .chrono circle.old { fill: var(--code-bg); stroke: var(--dim); stroke-width: 2.5; }
+  .chrono circle.tip { fill: var(--dim); }
+  .chrono polygon.arrow { fill: var(--dim); }
+  .chrono polygon.arrowt { fill: var(--branch2); }
+  .chrono path.devline { fill: none; stroke: var(--branch3); stroke-width: 4; }
+  .chrono polygon.arrow.dev { fill: var(--branch3); }
+  .chrono circle.devn { fill: var(--branch3); }
+  .chrono rect.badge-dev { fill: var(--branch3); }
+  .chrono rect.badge-head { fill: var(--accent); }
+  .chrono rect.badge-main { fill: var(--branch2); }
+  .chrono rect.caption { fill: var(--dim); }
+  .chrono text.badge-txt { fill: var(--bg); font-weight: 700; font-size: 23px;
+    font-family: "Cascadia Code", Consolas, monospace; }
+  .chrono text.msg { fill: var(--fg); font-size: 22px; }
+  .chrono text.msg-dim { fill: var(--dim); font-size: 20px; }
+  .chrono text.hash { fill: var(--dim); font-size: 17px; font-family: "Cascadia Code", Consolas, monospace; }
+  .reveal h1, .reveal h2, .reveal h3 { font-weight: 800; color: var(--accent); text-transform: none; }
+  .reveal h1 { font-size: 1.9em; }
+  .reveal h2 { font-size: 1.35em; margin: .7em 0; }
+  .reveal h3 { font-size: 1em; margin: 1em 0 0.4em; color: var(--fg); font-weight: 700; }
+  .reveal h3:first-of-type { margin-top: 0; }
+  .reveal p { margin: 0.5em 0; }
+  .reveal ul { list-style: none; margin: 0.4em 0; }
+  .reveal ul ul { margin: 0.2em 0 0.2em 1em; font-size: .92em; }
+  /* liste d'étapes resserrée (diapo « mauvaise branche II ») : items en taille sub */
+  .reveal ul ul.tight { font-size: .8em; }
+  .reveal ul li { margin: 0.35em 0; line-height: 1.3; }
+  .reveal ul li::before { content: "▸ "; color: var(--accent); font-weight: 700; }
+  /* sous-ligne d'illustration : texte pur, style « dim » (gris, plus petit), indentation conservée */
+  .reveal .sub { margin-left: 1.15em; color: var(--dim); font-size: .8em; }
+  /* phrase de conclusion : une ligne sous la liste, centrée, style dim */
+  .reveal .conclusion { text-align: center; margin-top: 2em; color: var(--dim); font-size: .8em; }
+  /* table de correspondance avant → avec git */
+  .reveal table { margin: 0.8em auto; border-collapse: collapse; font-size: .9em; }
+  .reveal table th, .reveal table td { padding: .25em .8em; border-bottom: 1px solid #d8d8d4; text-align: left; }
+  .reveal table th { color: var(--accent); font-weight: 700; }
+  html.dark .reveal table th, html.dark .reveal table td { border-bottom-color: #3a4250; }
+  .reveal strong { font-weight: 700; }
+  .reveal code { background: var(--code-bg); border: 1px solid #d8d8d4; padding: .05em .3em; border-radius: 4px; font-family: "Cascadia Code", Consolas, monospace; font-weight: 700; color: var(--code-fg); }
+  .reveal .cols { display: flex; gap: 2.5em; align-items: flex-start; }
+  .reveal .cols > div { flex: 1; min-width: 0; }
+  .reveal .dim { color: var(--dim); font-size: .8em; }
+  .reveal .footer { position: absolute; bottom: 12px; left: 24px; font-size: .5em; color: var(--dim); }
+  #theme-toggle { position: fixed; top: 10px; left: 10px; z-index: 100; cursor: pointer;
+    background: rgba(0,0,0,.08); color: var(--accent); border: none;
+    border-radius: 6px; font-size: 22px; padding: 2px 10px; opacity: .85; }
+  html.dark #theme-toggle { background: rgba(255,255,255,.12); }
+  #theme-toggle:hover { opacity: 1; }
+  /* (numéros de slide retirés : l'info est dans la vue présentateur) */
+  /* Export PDF (?print-pdf) : le footer et le bouton de thème vivent en dehors
+     de .reveal — en impression ils débordent sous la dernière slide et créent
+     une page quasi vide. On les masque. */
+  @media print {
+  .footer, #theme-toggle { display: none !important; }
+  /* print : la photo dintro passait par une chaine abspos + height:100% qui
+     seffondre en paged media. 1er essai (img 1024px en flux) = debordement :
+     titre+txt+img depassaient la page de 1024px et le .split entier disparissait
+     au Ctrl+P. Geometrie finale : img en flux plafonnee a 780px, tout tient. */
+  .split > .exhibit { position: static; display: flex; align-items: center; justify-content: center; }
+  .exhibit img { height: auto; max-height: 780px; }
+  /* impression : le mécanisme amend posé en état final (fade-in visibles, fade-out cachés) */
+  .reveal .fragment { opacity: 1 !important; visibility: inherit !important; }
+  .reveal .fragment.fade-out { opacity: 0 !important; visibility: hidden !important; }
+}
+</style>
+</head>
+<body>
+<!-- Symbole réutilisable : graphe git vertical décoratif (couleur = thème courant) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="gitframe" viewBox="0 0 64 900">
+    <g fill="none" stroke-width="3">
+      <path d="M16 0 V900" stroke="var(--accent)"/>
+      <path d="M16 300 C 28 300, 40 312, 40 336 V 480 C 40 540, 28 600, 16 600" stroke="var(--branch2)"/>
+      <path d="M40 460 C 52 460, 58 472, 58 492 V 508 C 58 528, 52 540, 40 540" stroke="var(--branch3)"/>
+    </g>
+    <g stroke-width="0">
+      <circle cx="16" cy="80" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="190" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="300" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="470" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="600" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="760" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="870" r="6" fill="var(--accent)"/>
+      <circle cx="40" cy="380" r="5" fill="var(--branch2)"/>
+      <circle cx="40" cy="460" r="5" fill="var(--branch2)"/>
+      <circle cx="40" cy="540" r="5" fill="var(--branch2)"/>
+      <circle cx="58" cy="500" r="4" fill="var(--branch3)"/>
+    </g>
+  </symbol>
+  <symbol id="gitframe2" viewBox="0 0 64 900">
+    <g fill="none" stroke-width="3">
+      <path d="M16 0 V900" stroke="var(--accent)"/>
+      <path d="M16 240 C 28 240, 40 252, 40 274 V 330 C 40 396, 28 420, 16 420" stroke="var(--branch2)"/>
+      <path d="M16 580 C 28 580, 40 592, 40 614 V 780 C 40 836, 28 860, 16 860" stroke="var(--branch2)"/>
+      <path d="M40 700 C 52 700, 58 712, 58 730 V 734 C 58 750, 52 760, 40 760" stroke="var(--branch3)"/>
+    </g>
+    <g stroke-width="0">
+      <circle cx="16" cy="100" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="240" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="420" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="580" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="720" r="6" fill="var(--accent)"/>
+      <circle cx="16" cy="860" r="6" fill="var(--accent)"/>
+      <circle cx="40" cy="300" r="5" fill="var(--branch2)"/>
+      <circle cx="40" cy="650" r="5" fill="var(--branch2)"/>
+      <circle cx="40" cy="760" r="5" fill="var(--branch2)"/>
+      <circle cx="58" cy="732" r="4" fill="var(--branch3)"/>
+    </g>
+  </symbol>
+</svg>
+<svg class="frame left" viewBox="0 0 64 900"><use href="#gitframe"/></svg>
+<svg class="frame right" viewBox="0 0 64 900"><use href="#gitframe2"/></svg>
+<div class="reveal"><div class="slides">
+
+<section class="hero">
+  <h1>Git 201</h1>
+  <p>Corriger ses erreurs</p>
+  <p class="dim">Voyages à travers le temps et les dimensions</p>
+  <aside class="notes">
+      <ul>
+        <li>L'objectif de ces cours : vous donner des outils utiles pour sortir du pétrin. Je ne me
+          concentre pas forcément sur ce que vous utilisez au quotidien — mais le jour où vous en
+          aurez besoin, vous aurez assez d'éléments pour ne pas être paralysés par la peur de
+          l'inconnu.</li>
+        <li>Gérer un conflit de fusion de branche, c'est du normal.</li>
+        <li>Ce que je veux : que vous soyez à l'aise pour faire un rollback après un rebase
+          malencontreux.</li>
+        <li>Le plan du voyage : le temps (historique, reflog, reset, amend), puis les dimensions
+          parallèles (branches), et enfin l'erreur déjà propagée (revert).</li>
+        <li>Périmètre : tout ce qu'on voit aujourd'hui reste local — du travail propre et
+          présentable sur sa machine, avant de l'envoyer ailleurs.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Les problèmes qu'on va régler</h2>
+  <ul>
+    <li>Dans le commit
+      <div class="sub">Message erroné, fichier oublié, gros fichier en trop… <code>commit --amend</code></div>
+    </li>
+    <li>Dans la branche
+      <div class="sub">Mauvaise branche, un ou plusieurs commits… <code>branch + reset, stash</code></div>
+    </li>
+    <li>Dans le remote
+      <div class="sub">Partagé restera partagé… <code>revert</code></div>
+    </li>
+  </ul>
+  <p class="conclusion">On va survoler les commandes qui vont vous permettre de vous en sortir.</p>
+  <aside class="notes">
+      <ul>
+        <li>Le fil de la leçon : les 3 cas, du plus récent au plus grave — chacun avec sa manœuvre.</li>
+        <li>Cas 1 : l'erreur est dans le commit tout frais, jamais poussé — réparable en place.</li>
+        <li>Cas 2 : l'erreur est la branche où on a travaillé — c'est une semaine classique : on a
+          développé sur master au lieu de sa branche.</li>
+        <li>Cas 3 : l'erreur a été poussée et est visible par l'équipe — là, la règle change : on ne
+          réécrit plus l'historique du remote ; on ajoute un commit qui annule.</li>
+    </ul>
+    <ul>
+        <li>Hors agenda : le cas « récupérer l'ancienne version d'un fichier » — il arrive en fin de
+          leçon, présenté à part en zoom, car sa vraie difficulté est la chasse au bon hash (voir slide 11).</li>
+      </ul>
+  </aside>
+</section>
+
+<section>
+  <h2>Git ne modifie jamais un commit</h2>
+  <div class="split">
+    <div class="txt">
+      <ul>
+    <li>Pourquoi ?
+      <div class="sub">Le parent fait partie du commit</div>
+      <div class="sub">Changer le parent = changer le commit = interdit</div>
+    </li>
+    <li>« Corriger » = recréer
+      <div class="sub">Nouveau commit, même parent</div>
+      <div class="sub">La tête de branche glisse sur le nouveau</div>
+    </li>
+    <li>L'ancien commit
+        <div class="sub">Plus référencé, mais toujours là…</div>
+    </li>
+      </ul>
+      <p class="conclusion">Déplacer ≠ détruire.</p>
+    </div>
+    <div class="exhibit">
+      <svg class="commit-card" viewBox="0 0 560 400" width="560" role="img" aria-label="Anatomie d'un commit">
+        <rect x="8" y="8" width="544" height="384" rx="16"/>
+        <text class="hash" x="40" y="64">commit 8a4d2f1</text>
+        <text class="lbl" x="40" y="112">parent</text>
+        <text class="val parent-hash" x="170" y="112">e7c9b4a</text>
+        <text class="lbl" x="40" y="162">arbre</text>
+        <text class="val tree-hash" x="170" y="162">5b0f3cd</text>
+        <text class="lbl" x="40" y="212">auteur</text>
+        <text class="val" x="170" y="212">PanPraescribens</text>
+        <text class="lbl" x="40" y="262">date</text>
+        <text class="val" x="170" y="262">2026-11-29 14:07</text>
+        <line class="sep" x1="40" y1="288" x2="520" y2="288"/>
+        <text class="msg" x="40" y="336">Ajout de la leçon 2</text>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">
+      <ul>
+        <li>LE théorème qui explique toutes les manœuvres de la leçon : amend, reset, revert — git
+          ne modifie <strong>jamais</strong> un commit créé.</li>
+        <li>Le schéma : l'anatomie d'un commit, ce que git enregistre (git cat-file le montre :
+          arbre, parent, auteur, date, message). Le hash est calculé sur <strong>tout</strong> — y compris le
+          parent. Changer le parent fabrique un hash différent = un nouveau commit : la chaîne
+          est scellée. Détail pour la slide amend : committer et auteur sont deux champs distincts.</li>
+        <li>Pourquoi ? Un commit = contenu + message + auteur + parent. Le parent fait partie du
+          commit : si on change le parent, on change le commit — et ça, git ne le fait pas. (Note
+          du PPTX dite au moment du rebase ; le rebase, c'est la leçon 3, mais le principe s'applique partout.)</li>
+        <li>Résultat : « corriger » un commit = en recréer un nouveau, au même endroit (même
+          parent), puis déplacer la tête de branche dessus. Git déplace des pointeurs, il ne
+          réécrit pas.</li>
+        <li>Et l'ancien commit ? Il reste dans votre repo local, plus personne ne pointe dessus…
+          Plus personne… ? …Si, justement : c'est le reflog qui le retrouve. La dramaturgie se
+          rejouera en direct sur l'exemple amend.</li>
+        <li>« Déplacer ≠ détruire » : à marteler. Rien n'est perdu, rien n'est écrasé — un
+          pointeur a bougé.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Voyager dans le temps</h2>
+  <div class="chrono-row">
+    <div class="chrono-col">
+      <table>
+        <tr><th>log</th></tr>
+        <tr><td class="sub">Chronologie idéale</td></tr>
+        <tr><td class="sub">Propre, prête à montrer</td></tr>
+        <tr><td class="sub">Partagée au push</td></tr>
+      </table>
+    <svg class="chrono" viewBox="0 0 660 492" width="660" role="img" aria-label="log : l'histoire idéale">
+      <rect class="pane" x="8" y="8" width="644" height="476" rx="16"/>
+      <rect class="badge-head" x="124" y="14" width="96" height="36" rx="10"/>
+      <text class="badge-txt" x="172" y="39" text-anchor="middle">HEAD</text>
+      <rect class="badge-main" x="124" y="58" width="96" height="36" rx="10"/>
+      <text class="badge-txt" x="172" y="83" text-anchor="middle">master</text>
+      <rect class="caption" x="488" y="14" width="140" height="36" rx="10"/>
+      <text class="badge-txt" x="558" y="39" text-anchor="middle">log</text>
+      <path class="stem" d="M172 94 V 122"/>
+      <path class="trunk" d="M172 130 V 450"/>
+      <circle class="on" cx="172" cy="130" r="8"/>
+      <circle class="on" cx="172" cy="370" r="8"/>
+      <circle class="on" cx="172" cy="410" r="8"/>
+      <circle class="on" cx="172" cy="450" r="8"/>
+      <text class="msg" x="206" y="137">Ajoute la leçon 2</text>
+      <text class="msg" x="206" y="377">Nouvelle feat</text>
+      <text class="msg" x="206" y="417">Modifie init.txt</text>
+      <text class="msg" x="206" y="457">Ajoute main.txt</text>
+      <text class="hash" x="628" y="137" text-anchor="end">1844cdd</text>
+      <text class="hash" x="628" y="377" text-anchor="end">f219640</text>
+      <text class="hash" x="628" y="417" text-anchor="end">ecf3c1f</text>
+      <text class="hash" x="628" y="457" text-anchor="end">9cc5f46</text>
+      <polygon class="arrowt" points="167,233 177,233 172,242"/>
+      <polygon class="arrowt" points="167,353 177,353 172,362"/>
+      <polygon class="arrowt" points="167,393 177,393 172,402"/>
+      <polygon class="arrowt" points="167,433 177,433 172,442"/>
+      <circle class="on" cx="172" cy="250" r="8"/>
+      <text class="msg" x="206" y="257">Revert Implémentation</text>
+      <text class="hash" x="628" y="257" text-anchor="end">64d3098</text>
+    </svg>
+    </div>
+    <div class="chrono-col">
+      <table>
+        <tr><th>reflog</th></tr>
+        <tr><td class="sub">Toute l'histoire</td></tr>
+        <tr><td class="sub">Stash, essais, abandons</td></tr>
+        <tr><td class="sub">Jamais partagée</td></tr>
+      </table>
+    <svg class="chrono" viewBox="0 0 660 492" width="660" role="img" aria-label="reflog : toute l'histoire">
+      <rect class="pane" x="8" y="8" width="644" height="476" rx="16"/>
+      <rect class="badge-head" x="124" y="14" width="96" height="36" rx="10"/>
+      <text class="badge-txt" x="172" y="39" text-anchor="middle">HEAD</text>
+      <rect class="badge-main" x="124" y="58" width="96" height="36" rx="10"/>
+      <text class="badge-txt" x="172" y="83" text-anchor="middle">master</text>
+      <rect class="caption" x="488" y="14" width="140" height="36" rx="10"/>
+      <text class="badge-txt" x="558" y="39" text-anchor="middle">reflog</text>
+      <path class="stem" d="M172 94 V 122"/>
+      <path class="trunk" d="M172 130 V 450"/>
+      <circle class="on" cx="172" cy="130" r="8"/>
+      <circle class="old" cx="172" cy="170" r="8"/>
+      <circle class="on" cx="172" cy="250" r="8"/>
+      <circle class="on" cx="172" cy="370" r="8"/>
+      <circle class="on" cx="172" cy="410" r="8"/>
+      <circle class="on" cx="172" cy="450" r="8"/>
+      <text class="msg" x="270" y="137">Ajoute la leçon 2</text>
+      <text class="msg-dim" x="270" y="177">squash : Édition 1 et 2</text>
+      <text class="msg-dim" x="270" y="217">Ajoute offshoot</text>
+      <text class="msg" x="270" y="257">Revert Implémentation</text>
+      <text class="msg-dim" x="270" y="297">Retire secret.txt</text>
+      <text class="msg-dim" x="270" y="337">Ajout d'un secret</text>
+      <text class="msg" x="270" y="377">Nouvelle feat</text>
+      <text class="msg" x="270" y="417">Modifie init.txt</text>
+      <text class="msg" x="270" y="457">Ajoute main.txt</text>
+      <text class="hash" x="628" y="137" text-anchor="end">1844cdd</text>
+      <text class="hash" x="628" y="177" text-anchor="end">ab46275</text>
+      <text class="hash" x="628" y="217" text-anchor="end">2ce057e</text>
+      <text class="hash" x="628" y="257" text-anchor="end">64d3098</text>
+      <text class="hash" x="628" y="297" text-anchor="end">9f7ae9d</text>
+      <text class="hash" x="628" y="337" text-anchor="end">91f7ae9</text>
+      <text class="hash" x="628" y="377" text-anchor="end">f219640</text>
+      <text class="hash" x="628" y="417" text-anchor="end">ecf3c1f</text>
+      <text class="hash" x="628" y="457" text-anchor="end">9cc5f46</text>
+      <path class="branch" d="M180 370 H 250"/>
+      <path class="branch" d="M250 370 V 170"/>
+      <path class="branch" d="M250 250 H 184"/>
+      <polygon class="arrow" points="180,250 190,245 190,255"/>
+      <circle class="side" cx="250" cy="330" r="7"/>
+      <circle class="side" cx="250" cy="290" r="7"/>
+      <circle class="old" cx="250" cy="210" r="7"/>
+      <circle class="tip" cx="250" cy="170" r="3"/>
+      <polygon class="arrow" points="245,314 255,314 250,323"/>
+      <polygon class="arrow" points="180,370 190,365 190,375"/>
+      <polygon class="arrowt" points="167,153 177,153 172,162"/>
+      <polygon class="arrowt" points="167,233 177,233 172,242"/>
+      <polygon class="arrowt" points="167,353 177,353 172,362"/>
+      <polygon class="arrowt" points="167,393 177,393 172,402"/>
+      <polygon class="arrowt" points="167,433 177,433 172,442"/>
+    </svg>
+    </div>
+  </div>
+  <aside class="notes">
+      <ul>
+        <li><strong>Le même dépôt</strong> sur les deux panneaux : à gauche le log — l'histoire des branches seule,
+          propre, préparée pour être montrée. À droite le reflog — chaque déplacement de HEAD :
+          les stash, les reverts, les squashes, les essais abandonnés (vous reconnaîtrez quelques
+          souvenirs dans les messages ;)</li>
+        <li>La différence fondamentale : log = l'histoire officielle, depuis la racine jusqu'aux têtes
+          des branches — vouée au push vers un repo distant (le push envoie uniquement la branche en
+          cours, remote/branche à bien configurer ; mais pas aujourd'hui : d'abord propre et
+          présentable sur sa machine, avant d'aller ailleurs).</li>
+        <li>Le reflog : n'existe que localement, ne se manipule pas (sauf pour le nettoyer), et
+          contient des références vers des commits qui ne font plus partie d'aucune branche active.</li>
+        <li>La pagaille du reflog est une bonne nouvelle : rien n'a disparu, il faut juste lire la
+          vraie chronologie — c'est là qu'on récupère les « perdus ».</li>
+        <li>Transition : pour voyager dans tout ça, il faut des coordonnées — hash, HEAD~1, HEAD@{n},
+          ORIG_HEAD ; le réflexe git rev-parse pour traduire une référence symbolique. Les
+          coordonnées passent au tendon avec les trois
+          profondeurs du reset (slide qui suit).</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Erreur de commit</h2>
+  <div class="cols">
+    <div>
+      <ul>
+        <li>Problème
+          <div class="sub">Message erroné, fichier oublié, fichier en trop…</div>
+        </li>
+        <li>Solution : amend
+          <div class="sub">Corrigez puis <code>git commit --amend</code></div>
+        </li>
+      </ul>
+    </div>
+    <div>
+      <div class="chrono-row">
+        <svg class="chrono" viewBox="0 0 660 342" width="660" role="img" aria-label="Amend : le mécanisme">
+          <rect class="pane" x="8" y="8" width="644" height="326" rx="16"/>
+          <rect class="badge-head" x="124" y="14" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="172" y="39" text-anchor="middle">HEAD</text>
+          <rect class="badge-main" x="124" y="58" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="172" y="83" text-anchor="middle">master</text>
+          <path class="stem" d="M172 94 V 122"/>
+          <g id="amend-before" class="fragment fade-out" data-fragment-index="1">
+            <circle class="on" cx="172" cy="130" r="8"/>
+            <text class="msg" x="206" y="137">Ajute secret.txt</text>
+            <text class="hash" x="628" y="137" text-anchor="end">e7c9b4a</text>
+          </g>
+          <path class="trunk" d="M172 138 V 282"/>
+          <circle class="on" cx="172" cy="290" r="8"/>
+          <polygon class="arrowt" points="167,273 177,273 172,282"/>
+          <text class="msg" x="206" y="297">Ajoute main.txt</text>
+          <text class="hash" x="628" y="297" text-anchor="end">9cc5f46</text>
+          <g id="amend-after" class="fragment" data-fragment-index="1">
+            <circle class="on" cx="172" cy="130" r="8"/>
+            <text class="msg" x="206" y="137">Ajoute secret.txt</text>
+            <text class="hash" x="628" y="137" text-anchor="end">8a4d2f1</text>
+            <circle class="side" cx="430" cy="180" r="7"/>
+            <text class="msg-dim" x="446" y="187">Ajute secret.txt</text>
+            <text class="hash" x="446" y="217">e7c9b4a</text>
+            <path class="branch" d="M430 187 V 297 H 416"/>
+            <polygon class="arrow" points="406,297 416,292 416,302"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+  </div>
+  <ul>
+    <li>Ou bien : soft reset
+      <div class="sub"><code>git reset --soft HEAD~1</code></div>
+      <div class="sub">corrections → nouveau commit</div>
+    </li>
+    <li>Commit corrigé…
+      <div class="sub">…mais pas disparu !</div>
+    </li>
+  </ul>
+  <aside class="notes">
+      <ul>
+        <li>⚠️ Rappel à l'oral : historique modifié → jamais après un push (sinon force push =
+          guerre avec l'équipe). La remarque vaut pour <strong>toutes</strong> les manœuvres qui suivent.</li>
+        <li>Le schéma raconte le mécanisme : au départ, le commit fautif est en tête (message
+          « Ajute » — la faute). On corrige, puis on recommitte avec --amend…</li>
+        <li>…au clic : le commit est <strong>recréé</strong> au même endroit (même parent, la flèche vers main.txt),
+          la tête de branche passe dessus automatiquement — et l'ancien glisse en gris : plus
+          personne ne le référence, mais il est toujours dans le repo local (le reflog le
+          retrouve). La promesse de la carte anatomie, tenue en direct.</li>
+        <li>Différence vérifiée en live (/tmp/amendtest) : amend préserve l'auteur ET la date
+          d'auteur du commit remplacé (le committer = l'opérateur courant) ; soft reset + commit
+          remet tout à l'opérateur. Pour un vrai chantier partagé, ça compte — l'historique garde
+          les mains qui ont fait le travail.</li>
+        <li>Amend du mauvais commit → reflog (TD).</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Les dimensions parallèles</h2>
+  <div class="split">
+    <div class="txt">
+      <ul>
+        <li>Au quotidien
+          <div class="sub">Pas de dev sur master</div>
+          <div class="sub">Une feature = une branche</div>
+        </li>
+        <li>Une branche = un pointeur
+          <div class="sub">On peut avoir désormais plusieurs têtes</div>
+          <div class="sub">HEAD indique alors la tête en cours</div>
+        </li>
+        <li><code>switch</code>
+          <div class="sub">HEAD = dernier commit d'une branche</div>
+          <div class="sub">Modifie le répertoire de travail</div>
+        </li>
+      </ul>
+    </div>
+    <div class="exhibit">
+      <svg class="chrono" viewBox="0 0 560 480" width="560" role="img" aria-label="Deux dimensions parallèles : master et feat">
+        <rect class="pane" x="8" y="8" width="544" height="464" rx="16"/>
+        <rect class="badge-head" x="212" y="14" width="96" height="36" rx="10"/>
+        <text class="badge-txt" x="260" y="39" text-anchor="middle">HEAD</text>
+        <rect class="badge-dev" x="212" y="58" width="96" height="36" rx="10"/>
+        <text class="badge-txt" x="260" y="83" text-anchor="middle">feat</text>
+        <rect class="badge-main" x="72" y="58" width="96" height="36" rx="10"/>
+        <text class="badge-txt" x="120" y="83" text-anchor="middle">master</text>
+        <path class="devline" d="M260 94 V 122"/>
+        <path class="stem" d="M120 94 V 282"/>
+        <circle class="devn" cx="260" cy="130" r="8"/>
+        <text class="msg" x="296" y="137">Ajoute le menu</text>
+        <text class="hash" x="540" y="137" text-anchor="end">7a3f21e</text>
+        <path class="devline" d="M260 202 V 138"/>
+        <circle class="devn" cx="260" cy="210" r="8"/>
+        <text class="msg" x="296" y="217">Ajoute la charte</text>
+        <text class="hash" x="540" y="217" text-anchor="end">77a1b9c</text>
+        <polygon class="arrow dev" points="255,193 265,193 260,202"/>
+        <circle class="on" cx="120" cy="290" r="8"/>
+        <text class="msg" x="296" y="297">Déploie la 2.0</text>
+        <text class="hash" x="540" y="297" text-anchor="end">f39b9c8</text>
+        <path class="trunk" d="M120 298 V 382"/>
+        <polygon class="arrowt" points="115,373 125,373 120,382"/>
+        <circle class="on" cx="120" cy="390" r="8"/>
+        <text class="msg" x="296" y="397">Ajoute main.txt</text>
+        <text class="hash" x="540" y="397" text-anchor="end">9cc5f46</text>
+        <path class="devline" d="M260 390 V 218"/>
+        <path class="devline" d="M128 390 H 260"/>
+        <polygon class="arrow dev" points="121,390 131,385 131,395"/>
+        <path class="trunk" d="M120 398 V 452"/>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">
+      <ul>
+        <li>Typiquement on ne travaille pas sur la branche principale : une feature = une branche.
+          Ici feat est née d'un point plus ancien — une feature peut tout à fait commencer avant
+          une version majeure. Pendant ce temps master avance aussi (le déploiement de la 2.0) :
+          on a plusieurs têtes qui vivent en parallèle. (Si la question « pourquoi pas un rebase
+          ou un merge ? » se pose : c'est un choix, et le rebase est tout le sujet de la leçon 3.)</li>
+        <li>Créer une branche : elle pointe là où on est — un nouveau pointeur. On n'a rien créé
+          d'autre : le commit n'est pas dupliqué, pas un fichier copié. C'est gratuit.</li>
+        <li>Désormais plusieurs têtes : chaque branche a la sienne, et HEAD indique la tête en
+          cours — c'est elle qui avance quand on committe.</li>
+        <li>switch = la traversée : HEAD repart sur la tête d'une autre branche, le contenu du
+          répertoire de travail change — même repo, même arbre d'objets. (checkout sait le faire
+          aussi, mais switch est préféré : au résumé.)</li>
+        <li>Transition : c'est dans ces dimensions qu'on se perd — deux erreurs classiques de
+          dimension, aux slides qui suivent.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Travail sur la mauvaise branche</h2>
+  <div class="split">
+    <div class="txt">
+      <ul>
+        <li>Problème
+          <div class="sub">On a écrit sur master au lieu d'une branche</div>
+        </li>
+        <li>Solution
+          <ul>
+            <li>On crée la branche
+              <div class="sub">Elle contient le commit</div>
+            </li>
+            <li>On reset master</li>
+            <li>On switch sur la branche</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    <div class="exhibit">
+      <svg class="chrono" viewBox="0 0 560 480" width="560" role="img" aria-label="Reprendre son travail sur la bonne branche">
+        <rect class="pane" x="8" y="8" width="544" height="464" rx="16"/>
+        <circle class="on" cx="120" cy="290" r="8"/>
+        <text class="msg" x="296" y="297">Modifie init.txt</text>
+        <text class="hash" x="540" y="297" text-anchor="end">ecf3c1f</text>
+        <path class="trunk" d="M120 298 V 382"/>
+        <circle class="on" cx="120" cy="390" r="8"/>
+        <polygon class="arrowt" points="115,383 125,383 120,392"/>
+        <text class="msg" x="296" y="407">Ajoute main.txt</text>
+        <text class="hash" x="540" y="407" text-anchor="end">9cc5f46</text>
+        <text class="msg" x="296" y="137">Ajoute contacts</text>
+        <text class="hash" x="540" y="137" text-anchor="end">3e5fbe1</text>
+        <rect class="badge-main" x="72" y="58" width="96" height="36" rx="10"/>
+        <text class="badge-txt" x="120" y="83" text-anchor="middle">master</text>
+        <g class="fragment" data-fragment-index="1">
+          <rect class="badge-dev" x="212" y="58" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="260" y="83" text-anchor="middle">feat</text>
+          <path class="devline" d="M260 94 V 122"/>
+          <path class="devline fragment fade-in-then-out" data-fragment-index="1" d="M260 122 V 130 H 128"/>
+          <polygon class="fragment fade-in-then-out dev arrow dev" data-fragment-index="1" points="121,130 131,125 131,135"/>
+        </g>
+        <g class="fragment fade-out" data-fragment-index="2">
+          <circle class="on" cx="120" cy="130" r="8"/>
+          <path class="trunk" d="M120 138 V 282"/>
+          <polygon class="arrowt" points="115,273 125,273 120,282"/>
+          <path class="stem" d="M120 94 V 122"/>
+        </g>
+        <g class="fragment" data-fragment-index="2">
+          <circle class="devn" cx="260" cy="130" r="8"/>
+          <path class="devline" d="M260 138 V 290 H 128"/>
+          <polygon class="dev arrow dev" points="121,290 131,285 131,295"/>
+          <path class="stem" d="M120 94 V 282"/>
+        </g>
+        <g class="fragment fade-out" data-fragment-index="3">
+          <rect class="badge-head" x="72" y="14" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="120" y="39" text-anchor="middle">HEAD</text>
+        </g>
+        <g class="fragment" data-fragment-index="3">
+          <rect class="badge-head" x="212" y="14" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="260" y="39" text-anchor="middle">HEAD</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <p class="conclusion">Aucun contenu modifié — on a déplacé des pointeurs.</p>
+  <aside class="notes">
+      <ul>
+        <li>Note 7 : l'erreur typique — on crée une branche et on commence à dev pensant être
+          dessus, alors qu'en fait on est resté sur la branche principale.</li>
+        <li>Le schéma déroule le manuel, étape par étape — un clic par commande de la liste : ①
+          git branch : feat est créée <strong>ici</strong> — elle, master et HEAD pointent tous sur le même commit
+          (rien ne bouge, rien n'est copié)… ② git reset --hard : master recule à l'avant-dev et
+          HEAD, accroché à master, le suit — le contact, désormais tête de feat, passe au vert…
+          ③ git switch : seul HEAD traverse, au-dessus de feat. Rien d'autre n'a bougé.</li>
+        <li>Maîtriser <strong>l'ordre</strong> : branch d'abord, reset ensuite. Reset seul = travail perdu.</li>
+        <li>⚠️ Attention d'être sur la bonne branche au moment du reset.</li>
+        <li>La morale, note du PPTX : « Avouons-le, ici on ne déplace que des têtes de branches »
+          — le théorème en action : rien n'est effacé, deux pointeurs ont bougé.</li>
+        <li>Ensuite : on redev tranquillement sur feat, dans les clous.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Reset : les trois profondeurs</h2>
+  <table>
+    <tr><th></th><th>index</th><th>répertoire de travail</th></tr>
+    <tr><td><code>git reset --soft</code></td><td class="sub">intact</td><td class="sub">intact</td></tr>
+    <tr><td><code>git reset --mixed</code> <span class="sub">défaut</span></td><td class="sub">calé sur la cible</td><td class="sub">intact</td></tr>
+    <tr><td><code>git reset --hard</code></td><td class="sub">calé sur la cible</td><td class="sub">calé sur la cible</td></tr>
+  </table>
+  <ul>
+    <li>reset déplace HEAD
+      <div class="sub">L'option décide du sort des fichiers et de l'index</div>
+    </li>
+    <li>⚠️ Le seul vrai danger
+      <div class="sub"><code>--hard</code> écrase le travail non commité suivi</div>
+      <div class="sub">Les fichiers <em>non-suivis</em> n'existent pas pour git</div>
+    </li>
+  </ul>
+  <aside class="notes">
+      <ul>
+        <li>Synthèse des manœuvres qu'on vient de faire — et le vocabulaire du TD 2 (l'exercice des
+          trois profondeurs).</li>
+        <li>soft : la branche part, <strong>tout</strong> le reste suit — index et fichiers gardent le travail en
+          trop, prêt à recommencer ailleurs : c'est le transport de la slide suivante (le reset
+          annonce, le stash porte, le pop dépose).</li>
+        <li>mixed : <strong>le défaut</strong> — quand on tape git reset tout court. L'index se cale sur la cible ;
+          les fichiers du répertoire de travail restent en place, git les affiche « modifiés » :
+          le commit est démonté, son contenu reste dehors, prêt à être recommiter autrement.</li>
+        <li>hard : tout se cale sur la cible — c'est le reset de la slide « mauvaise branche » dans
+          sa version complète. <strong>Seule</strong> vraie destruction de la leçon : le contenu <strong>suivi</strong> non commité —
+          vérifié en direct (/tmp/resetq) : un fichier addé-jamais-committé s'envole (dossier ET
+          index, rien à récupérer), un fichier hors index (non suivi — il peut avoir été suivi un jour, peu importe) n'est jamais touché. Les
+          commits, eux, restent au reflog (HEAD@{n}). Réflexe : commit ou stash avant un hard.</li>
+        <li>Et pour revenir <strong>en avant</strong> : ORIG_HEAD « existe exactement pour ça » (note 4), HEAD@{n} au
+          reflog, git rev-parse pour traduire une référence symbolique — coordonnées vues à la
+          slide « Voyager ». Un rebase raté se corrige d'un reset --hard ORIG_HEAD — leçon 3.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Travail sur la mauvaise branche II</h2>
+  <div class="split">
+    <div class="txt">
+  <ul>
+    <li>Problème
+      <div class="sub">Plusieurs commits dans la mauvaise branche</div>
+      <div class="sub">La branche cible existe déjà — et a divergé</div>
+    </li>
+    <li>Solution
+      <ul class="tight">
+        <li>Soft reset</li>
+        <li>Stash</li>
+        <li>Switch vers cible</li>
+        <li>Stash pop</li>
+        <li>Add / commit</li>
+      </ul>
+    </li>
+  </ul>
+    </div>
+    <div class="exhibit">
+      <svg class="chrono" viewBox="0 0 600 480" width="600" role="img" aria-label="Transporter plusieurs commits vers la branche cible via le panier">
+        <rect class="pane" x="8" y="8" width="584" height="464" rx="16"/>
+        <g class="fragment" data-fragment-index="2">
+          <g class="fragment fade-out" data-fragment-index="5">
+            <rect x="30" y="108" width="554" height="118" rx="14" fill="var(--code-bg)" stroke="var(--dim)" stroke-width="2" stroke-dasharray="8 6"/>
+            <text class="msg-dim" x="568" y="222" text-anchor="end">panier</text>
+          </g>
+        </g>
+        <g class="fragment fade-out" data-fragment-index="1">
+          <path class="trunk" d="M70 138 V 382"/>
+        </g>
+        <g class="fragment" data-fragment-index="1">
+          <path class="trunk-dim" d="M70 138 V 382"/>
+        </g>
+        <path class="trunk" d="M70 398 V 452"/>
+        <circle class="on" cx="70" cy="390" r="8"/>
+        <g class="fragment fade-out" data-fragment-index="1">
+          <polygon class="arrowt" points="65,373 75,373 70,382"/>
+        </g>
+        <g class="fragment" data-fragment-index="1">
+          <polygon class="arrow" points="65,373 75,373 70,382"/>
+        </g>
+        <text class="msg" x="246" y="397">Ajoute main.txt</text>
+        <text class="hash" x="580" y="397" text-anchor="end">9cc5f46</text>
+        <path class="devline" d="M78 390 H 170"/>
+        <polygon class="arrow dev" points="86,385 86,395 76,390"/>
+        <path class="devline" d="M170 390 V 338"/>
+        <circle class="devn" cx="170" cy="330" r="8"/>
+        <text class="msg" x="246" y="337">Ajoute le menu</text>
+        <text class="hash" x="580" y="337" text-anchor="end">7a3f21e</text>
+        <g class="fragment fade-out" data-fragment-index="5">
+          <rect class="badge-dev" x="122" y="272" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="170" y="297" text-anchor="middle">feat</text>
+          <path class="devline" d="M170 308 V 322"/>
+        </g>
+        <g class="fragment fade-out" data-fragment-index="1">
+          <rect class="badge-head" x="22" y="14" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="70" y="39" text-anchor="middle">HEAD</text>
+          <rect class="badge-main" x="22" y="58" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="70" y="83" text-anchor="middle">master</text>
+          <path class="trunk" d="M70 94 V 122"/>
+          <circle class="on" cx="70" cy="130" r="8"/>
+          <text class="msg" x="246" y="137">Ajoute le formulaire</text>
+          <text class="hash" x="580" y="137" text-anchor="end">f77c91e</text>
+          <circle class="on" cx="70" cy="190" r="8"/>
+          <text class="msg" x="246" y="197">Ajoute contacts</text>
+          <text class="hash" x="580" y="197" text-anchor="end">3e5fbe1</text>
+        </g>
+        <g class="fragment" data-fragment-index="1">
+          <circle class="old" cx="70" cy="130" r="8"/>
+          <text class="msg-dim" x="246" y="137">Ajoute le formulaire</text>
+          <text class="msg-dim" x="246" y="197">Ajoute contacts</text>
+          <circle class="old" cx="70" cy="190" r="8"/>
+          <text class="hash" x="580" y="137" text-anchor="end">f77c91e</text>
+          <text class="hash" x="580" y="197" text-anchor="end">3e5fbe1</text>
+          <g class="fragment fade-out" data-fragment-index="3">
+            <rect class="badge-head" x="22" y="294" width="96" height="36" rx="10"/>
+            <text class="badge-txt" x="70" y="319" text-anchor="middle">HEAD</text>
+          </g>
+          <rect class="badge-main" x="22" y="336" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="70" y="361" text-anchor="middle">master</text>
+        </g>
+        <g class="fragment fade-in-then-out" data-fragment-index="4">
+          <path class="move" d="M330 226 V 246 H 240"/>
+          <polygon class="arrow" points="240,237 240,255 222,246"/>
+        </g>
+        <g class="fragment" data-fragment-index="3">
+          <g class="fragment fade-out" data-fragment-index="5">
+            <rect class="badge-head" x="122" y="228" width="96" height="36" rx="10"/>
+            <text class="badge-txt" x="170" y="253" text-anchor="middle">HEAD</text>
+          </g>
+        </g>
+        <g class="fragment fade-out" data-fragment-index="1">
+          <polygon class="arrowt" points="65,173 75,173 70,182"/>
+        </g>
+        <g class="fragment" data-fragment-index="1">
+          <polygon class="arrow" points="65,173 75,173 70,182"/>
+        </g>
+        <g class="fragment" data-fragment-index="5">
+          <circle class="devn" cx="170" cy="250" r="8"/>
+          <text class="msg" x="246" y="257">Ajoute le formulaire</text>
+          <text class="hash" x="580" y="257" text-anchor="end">8a4d2f1</text>
+          <path class="devline" d="M170 322 V 258"/>
+          <polygon class="arrow dev" points="165,313 175,313 170,322"/>
+          <path class="devline" d="M170 214 V 242"/>
+          <rect class="badge-dev" x="122" y="178" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="170" y="203" text-anchor="middle">feat</text>
+          <rect class="badge-head" x="122" y="130" width="96" height="36" rx="10"/>
+          <text class="badge-txt" x="170" y="155" text-anchor="middle">HEAD</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <aside class="notes">
+      <ul>
+        <li>Note 8 du PPTX : « un peu plus complexe, et plus commune dans la pratique » — plusieurs
+          commits sur la mauvaise branche, et les branches ont divergé : un simple déplacement de
+          pointeur ne suffit plus. La théorie vient d'être posée à la slide précédente ; ici, la
+          manœuvre complète en pratique.</li>
+        <li>La route choisie ici évite le rebase. Le reset --soft annule les commits mais garde
+          <strong>tout</strong> le contenu dans l'index — c'est lui qu'on transporte ; le stash le met de côté le
+          temps de la traversée ; le pop le réapplique sur la bonne branche — en <strong>vrac</strong> dans les
+          fichiers (le panier n'est pas reconstitué, vérifié en direct) ; le git add recharge le
+          panier, puis on committe.</li>
+        <li>Oral : git stash pop sait recharger le panier tout seul — l'option --index préserve la
+          distinction index/travail. Et attention : le stash par défaut ignore les fichiers non
+          suivis — un fichier hors index (non suivi) ne voyage <strong>pas</strong> : il reste dans la mauvaise branche.</li>
+        <li>Les commits de la mauvaise ligne sortent de la branche (d'où « vous perdez
+          l'historique » si vous en aviez plusieurs) — mais ils restent des objets : le reflog les
+          retrouve. Le théorème ne dort jamais.</li>
+        <li>Le rebase est tout le sujet de la leçon 3 — et, teaser : un rebase raté se corrige
+          d'un reset --hard ORIG_HEAD.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>L'erreur a déjà été propagée</h2>
+  <ul>
+    <li>Problème
+      <div class="sub">Le commit erroné est maintenant sur le dépôt partagé</div>
+    </li>
+    <li>Règle d'or
+      <div class="sub">On ne peut pas ré-écrire ce qui est partagé</div>
+    </li>
+    <li>Solution : revert
+      <div class="sub"><code>git revert hash-fautif</code> — génère un correctif</div>
+    </li>
+  </ul>
+  <p class="conclusion">Comme un mail envoyé : on ne l'édite pas, on en écrit un nouveau.</p>
+  <aside class="notes">
+      <ul>
+        <li>Cas ③ de l'agenda — et le changement de règle : tout ce qu'on a vu jusque-là jouait sur
+          l'historique <strong>local</strong>, jamais poussé. Ici l'erreur est déjà chez tout le monde — et
+          dans la vraie vie, elle est déjà partie : n'importe qui a pu la voir, et la sauvegarder.
+          La règle d'or s'ensuit : on ne peut pas ré-écrire ce qui est partagé.</li>
+        <li>La métaphore du mail, à marteler : un mail envoyé n'est pas éditable — pour corriger on
+          écrit un <strong>nouveau</strong> mail qui rectifie. git revert = pareil : un <strong>nouveau</strong> commit posé au sommet,
+          qui applique l'inverse exact des modifications du commit fautif.</li>
+        <li>Le mécanisme (sa question — vérifié en live /tmp/revq) : git ne stocke pas de deltas,
+          chaque commit = un arbre complet. Le « correctif » est donc <strong>recalculé</strong> à la demande : diff
+          entre le fautif et son parent (hash-fautif~1… hash-fautif), puis l'inverse de <strong>ce seul</strong>
+          patch est appliqué sur l'état actuel — par la machinerie de merge (un cherry-pick à
+          l'envers). Conséquences : seules les modifications du fautif sont annulées, ce qui a
+          suivi reste ; et si des commits ultérieurs ont retouché les mêmes lignes, revert peut
+          créer des conflits — même sur un cas trivial (vérifié ce soir : simple ligne adjacente).</li>
+        <li>Son verdict d'expérience, à assumer à l'oral : pour un petit fautif, le correctif fait à
+          la main (fix forward) reste le réflexe — relu par un cerveau qui comprend le code, pas par
+          un inverseur de patch. Le créneau de revert : l'inversion mécanique et massive (40
+          fichiers, dé-merge d'une feature : git revert -m 1 <merge>) — là où l'humain est mauvais
+          à la main. Et le contrôle qu'on croit absent existe : git revert --no-commit pose l'inverse
+          dans l'index <strong>sans</strong> committer (vérifié en live) — on audite (git diff --cached, build,
+          tests), puis on committe… ou git reset --hard et on jette la proposition. Cas très
+          complexe : souvent une reconstruction partielle, pas une inversion.</li>
+        <li>Le commit fautif reste dans l'histoire (la faute, puis sa correction — l'historique est
+          honnête) : rien ne se réécrit, donc rien ne casse chez personne. Pas de force push, ni
+          plus de conflit dû à une manœuvre — les collègues pull et continuent.</li>
+        <li>À bien distinguer du reset (slide « trois profondeurs ») : le reset recule la branche —
+          il réécrit l'histoire, interdit si poussé ; le revert avance — l'histoire ne bouge pas,
+          c'est le seul correctif sûr sur le partagé. (Et un revert peut lui-même être reverté.)</li>
+        <li>git log pour repérer le fautif — en TD 2, et le réflexe reflog de cette leçon sert aussi
+          ici pour remonter à un commit sorti d'une branche.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Récupérer l'ancienne version d'un fichier</h2>
+  <ul>
+    <li>Le besoin
+      <div class="sub">Un seul fichier, pas toute la branche</div>
+    </li>
+    <li>La chasse au hash
+      <div class="sub"><code>git log --oneline -- mon_fichier</code> — les commits qui l'ont touché</div>
+      <div class="sub"><code>git blame mon_fichier</code> — le commit de chaque ligne</div>
+    </li>
+    <li>La manœuvre : checkout
+      <div class="sub"><code>git checkout hash-cible -- mon_fichier</code></div>
+      <div class="sub">La version cible posée dans l'index, prête au commit</div>
+    </li>
+  </ul>
+  <p class="conclusion">Mal visé ? On refait la manœuvre vers une autre version.</p>
+  <aside class="notes">
+      <ul>
+        <li>Hors agenda — pas l'un des 3 cas : ici on ne bouge aucune branche, on pioche <strong>une version</strong>
+          d'un fichier dans le passé. Toucher à un fichier unique = autre chose.</li>
+        <li>La vraie difficulté : identifier le bon hash. La CLI offre une boîte à outil graduée
+          (tout vérifié en live) : git log --oneline -- fichier = le squelette (chaque commit qui a
+          touché le fichier, une ligne) ; git blame = le commit de chaque ligne, souvent le plus
+          direct ; et pour cibler : git log -S 'chaine' — le pickaxe, uniquement les commits où la
+          chaine est apparue ou disparue. blame se cible : -L 2,3 (lignes), -L 4 (jusqu'à la fin),
+          -L '/regex/' (du match) — c'est ce que font les IDEs sous le capot (le blame inline de
+          GitLens = blame -L n,n -w) ; -M/-C retracent même les lignes déplacées/copiées entre
+          fichiers. -p (le diff sous chaque commit) = complet mais lourd —
+          le zoom, pas la première passe.</li>
+        <li>L'aveu honnête (son oral) : cette chasse en ligne de commande, c'est vraiment pas
+          facile — c'est là que les super interfaces modernes sont bien utiles : la chasse devient
+          visuelle (GitLens, Fork…). La CLI reste la vérité ; l'interface accélère la chasse.</li>
+        <li>checkout hash -- fichier : HEAD ne bouge pas — seule la copie du fichier est remplacée,
+          dans le répertoire <strong>et</strong> l'index (prêt au commit) (vérifié en live : HEAD inchangé, fichier
+          remonté du passé, état « M » dans l'index). Sa formulation : sans « -- », checkout
+          nous déplace (HEAD) ; avec « -- », il déplace la <strong>marchandise</strong> (le fichier vient à
+          soi). L'orthographe moderne (git 2.23) a scindé les deux rôles : git switch pour voyager,
+          git restore --source=hash -- fichier pour faire venir un fichier — checkout fait les
+          deux, d'où sa réputation de « versatile » (note 12 du PPTX).</li>
+        <li>En commitant, l'ancienne version est rétablie… par un <strong>nouveau</strong> commit : cohérent avec la
+          slide précédente, l'histoire ne se réécrit pas. Et rien n'est détruit — le mauvais hash,
+          on recommence : la manœuvre est rejouable à volonté (le théorème, encore).</li>
+        <li>TD 2 : exercice dédié à cette chasse.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Résumé</h2>
+  <ul>
+    <li>Reset
+      <div class="sub">Déplace la tête de branche — de manière permanente</div>
+    </li>
+    <li>Checkout
+      <div class="sub">Déplace HEAD — versatile ; pour basculer : <code>switch</code></div>
+      <div class="sub">Pour un fichier : <code>checkout hash -- fichier</code></div>
+    </li>
+    <li>Cette leçon : on déplace des pointeurs
+      <div class="sub">Leçon 3 : on rejoue des branches entières</div>
+    </li>
+  </ul>
+  <p class="conclusion">Rien n'est perdu, le reflog garde la trace de nos actions.</p>
+  <aside class="notes">
+      <ul>
+        <li>La distinction finale (note du PPTX) : Reset déplace la TÊTE DE BRANCHE, de manière
+          permanente ; Checkout déplace HEAD, lui. Fondamentalement, basculer de branche = déplacer
+          HEAD sur un commit d'une autre branche — d'où switch, la spécialisation propre à
+          préférer pour basculer ; checkout garde les gros travaux : voyager en lecture, piocher
+          un fichier (slide précédente). ⚠️ Pendant la visite, HEAD est détaché : un commit fait là
+          est sur <strong>aucune</strong> branche — git le dit en repartant (« leaving 1 commit behind »), et le
+          reflog le retrouve (HEAD@{1}). Pour travailler au passé : créer une branche d'abord.</li>
+        <li>La boîte à outils de la leçon : amend (le commit frais), reset + stash (la mauvaise
+          branche), revert (le partagé), checkout fichier (une version). Le reflog garde la trace de nos actions —
+          « rien n'est perdu » n'est pas de la poésie : c'est le journal juste à vous.</li>
+        <li>Le mote pour la suite (sa formulation — écho de la note 7 du PPTX : « Avouons-le, ici on
+          ne déplace que des têtes de branches ») : cette leçon, on déplace des pointeurs ; leçon 3,
+          on rejoue des branches entières. Verbe choisi : rejouer (= recréer ailleurs, les notes
+          PPTX du rebase disent « rejouer ») et non « ré-écrire » — qui contredirait la slide 3, le
+          théorème : git ne modifie jamais un commit, le rebase en RECREE. La nuance tient debout :
+          les pointeurs glissent, l'histoire se recrée, rien n'est jamais modifié.</li>
+        <li>Teaser : un rebase raté se corrige d'un <code>git reset --hard ORIG_HEAD</code> — les
+          coordonnées de la slide « Voyager dans le temps » servent déjà.</li>
+      </ul>
+    </aside>
+</section>
+
+</div></div>
+<button id="theme-toggle" title="Basculer clair/sombre">◖</button>
+<div class="footer">Git 201 — Leçon 2</div>
+<script src="dist/reveal.js"></script>
+<script src="dist/notes.js"></script>
+<script>
+  const btn = document.getElementById('theme-toggle');
+  function applyTheme(t) {
+    document.documentElement.classList.toggle('dark', t === 'dark');
+    btn.textContent = t === 'dark' ? '\u25D6' : '\u2600';  // ◖ lune pleine (sombre) / ☀ soleil (clair)
+  }
+  applyTheme(localStorage.getItem('git201-theme') || 'light');
+  // Synchronisation multi-fenêtres : la vue présentateur = popup avec 2 iframes
+  // chargeant chacune ce même fichier. Le clic sur le bouton écrit dans localStorage,
+  // et l'event 'storage' (déclenché chez les AUTRES documents même origine) les fait basculer.
+  window.addEventListener('storage', e => {
+    if (e.key === 'git201-theme') applyTheme(e.newValue || 'light');
+  });
+  btn.addEventListener('click', () => {
+    const t = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    localStorage.setItem('git201-theme', t);
+    applyTheme(t);
+  });
+  // Numéro de slide uniquement dans la vue présentateur (iframes receiver) —
+  // le deck projeté reste sans numéro.
+  // Export PDF (?print-pdf) : les schémas fragmentés n'impriment que leur état FINAL, une page —
+  // on retire du DOM les groupes fade-out et les classes fragment (sinon le capteur pagine par étape).
+  if (/print-pdf/i.test(window.location.search)) {
+    document.querySelectorAll('.fragment.fade-out, .fragment.fade-in-then-out').forEach(el => el.remove());
+    document.querySelectorAll('.fragment').forEach(el => el.classList.remove('fragment'));
+  }
+  const isReceiver = /receiver/i.test(window.location.search);
+  Reveal.initialize({ hash: true, center: false, width: 1920, height: 1024, margin: 0.06, slideNumber: isReceiver ? 'c/t' : false, plugins: [RevealNotes], pdfMaxPagesPerSlide: 1 });
+</script>
+</body>
+</html>

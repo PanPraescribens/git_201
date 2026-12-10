@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Git 201 — Leçon 1</title>
+<link rel="stylesheet" href="dist/reveal.css">
+<style>
+  /* Thème Git 201 — clair haute-contraste par défaut (projecteurs IUT) ;
+     le bouton ⚙/🌙 en haut à gauche bascule en sombre (choix mémorisé). */
+  :root, html.light { --bg:#ffffff; --fg:#111418; --accent:#c0392b; --branch2:#2471a3; --branch3:#1e8449; --code-bg:#f0f0ee; --code-fg:#0e6b3a; --dim:#5a6069; --page:#d9d6cd; }
+  html.dark { --bg:#1d2229; --fg:#e8e6e3; --accent:#f39c12; --branch2:#5dade2; --branch3:#58d68d; --code-bg:#2b323b; --code-fg:#7ec699; --dim:#9aa4ae; --page:#14171c; }
+  /* reveal.js (mode non-embedded) pose la classe .reveal-viewport SUR body et lui
+     donne background-color:#fff via reveal.css → canvas blanc dans les deux thèmes.
+     On peint donc la couleur de page directement dessus (les variables basculent
+     avec html.dark). La carte slide (--bg) est peinte sur les sections. */
+  .reveal-viewport { background: var(--page); }
+  body { background: var(--page); }
+  /* pas de fondu des fonds de slide : coupe franche, sinon la page transparaît pendant la transition */
+  .reveal .slide-background { transition: none; }
+  /* Le système de fonds de reveal peint des calques BLANCS à la taille du viewport
+     (pas du bloc) — il recouvrait la page et les cadres. On le coupe et on peint
+     le bloc nous-mêmes sur les sections. */
+  .reveal .backgrounds { display: none !important; }
+  .reveal .slides section { background: var(--bg); }
+  .reveal { font-family: "Segoe UI", system-ui, sans-serif; font-size: 52px; font-weight: 400; color: var(--fg); }
+  .reveal .slides { text-align: left; }
+  .reveal .slides section { padding: 56px 72px; box-sizing: border-box; height: 100%; border-radius: 8px; }
+  /* flex avec la même spécificité que reveal.css (.slides>section.present), sinon display:block gagne */
+  .reveal .slides>section.present { display: flex; flex-direction: column; justify-content: center; }
+  .reveal aside.notes { display: none; }
+  .reveal .slides section.hero { text-align: center; }
+  .reveal .slides section.hero h1 { font-size: 3em; margin-bottom: .4em; }
+  .reveal .slides section.hero p { font-size: 1.4em; font-weight: 600; }
+  .reveal .slides section.hero p.dim { font-size: 1.2em; font-weight: 400; }
+  .reveal img.exhibit { border-radius: 8px; padding: 14px;
+    background: #fdf6e3; border: 1px solid #d8d8d4; }
+  .split { display: flex; gap: 56px; align-items: flex-start; }
+  .split > .txt { flex: 1; min-width: 0; max-width: 62%; }
+  /* le graphe : toute la hauteur du slide, centré verticalement, ancré à droite */
+  .split > .exhibit { position: absolute; right: 24px; top: 0; bottom: 0;
+    display: flex; align-items: center; margin: 0; }
+  .exhibit img { display: block; height: 100%; width: auto; max-height: none;
+    border-radius: 24px; box-shadow: 0 8px 40px rgba(0,0,0,.4); }
+  .reveal h1, .reveal h2, .reveal h3 { font-weight: 800; color: var(--accent); text-transform: none; }
+  .reveal h1 { font-size: 1.9em; }
+  .reveal h2 { font-size: 1.35em; margin-bottom: 1em; }
+  .reveal h3 { font-size: 1em; margin: 1em 0 0.4em; color: var(--fg); font-weight: 700; }
+  .reveal h3:first-of-type { margin-top: 0; }
+  .reveal p { margin: 0.5em 0; }
+  .reveal ul { list-style: none; margin: 0.4em 0; }
+  .reveal ul ul { margin: 0.2em 0 0.2em 1em; font-size: .92em; }
+  .reveal ul li { margin: 0.35em 0; line-height: 1.3; }
+  .reveal ul li::before { content: "▸ "; color: var(--accent); font-weight: 700; }
+  /* sous-ligne d'illustration : texte pur, style « dim » (gris, plus petit), indentation conservée */
+  .reveal .sub { margin-left: 1.15em; color: var(--dim); font-size: .8em; }
+  /* phrase de conclusion : une ligne sous la liste, centrée, style dim */
+  .reveal .conclusion { text-align: center; margin-top: 2em; color: var(--dim); font-size: .8em; }
+  /* table de correspondance avant → avec git */
+  .reveal table { margin: 0.8em auto; border-collapse: collapse; font-size: .9em; }
+  .reveal table th, .reveal table td { padding: .25em .8em; border-bottom: 1px solid #d8d8d4; text-align: left; }
+  .reveal table th { color: var(--accent); font-weight: 700; }
+  html.dark .reveal table th, html.dark .reveal table td { border-bottom-color: #3a4250; }
+  .reveal strong { font-weight: 700; }
+  .reveal code { background: var(--code-bg); border: 1px solid #d8d8d4; padding: .05em .3em; border-radius: 4px; font-family: "Cascadia Code", Consolas, monospace; font-weight: 700; color: var(--code-fg); }
+  .reveal .cols { display: flex; gap: 2.5em; align-items: flex-start; }
+  .reveal .cols > div { flex: 1; min-width: 0; }
+  .reveal .dim { color: var(--dim); font-size: .8em; }
+  .reveal .footer { position: absolute; bottom: 12px; left: 24px; font-size: .5em; color: var(--dim); }
+  #theme-toggle { position: fixed; top: 10px; left: 10px; z-index: 100; cursor: pointer;
+    background: rgba(0,0,0,.08); color: var(--accent); border: none;
+    border-radius: 6px; font-size: 22px; padding: 2px 10px; opacity: .85; }
+  html.dark #theme-toggle { background: rgba(255,255,255,.12); }
+  #theme-toggle:hover { opacity: 1; }
+  /* (numéros de slide retirés : l'info est dans la vue présentateur) */
+  /* Export PDF (?print-pdf) : le footer et le bouton de thème vivent en dehors
+     de .reveal — en impression ils débordent sous la dernière slide et créent
+     une page quasi vide. On les masque. */
+  @media print {
+  .footer, #theme-toggle { display: none !important; }
+  /* print : la photo dintro passait par une chaine abspos + height:100% qui
+     seffondre en paged media. 1er essai (img 1024px en flux) = debordement :
+     titre+txt+img depassaient la page de 1024px et le .split entier disparissait
+     au Ctrl+P. Geometrie finale : img en flux plafonnee a 780px, tout tient. */
+  .split > .exhibit { position: static; display: flex; align-items: center; justify-content: flex-end; }
+  .exhibit img { height: auto; max-height: 780px; }
+}
+</style>
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+<section class="hero">
+  <h1>Git 201</h1>
+  <p>Advanced Source Version Control</p>
+  <p class="dim">Résoudre et prévenir les problèmes courants avec git</p>
+</section>
+
+<section>
+  <h2>Introduction</h2>
+  <div class="split">
+    <div class="txt">
+      <h3>Être un spécialiste git, c'est quoi ?</h3>
+      <h3>Notions de base</h3>
+      <h3>Objectifs</h3>
+      <ul>
+        <li>Problèmes courants</li>
+        <li>Solutions</li>
+        <li>Prévention</li>
+      </ul>
+    </div>
+    <div class="exhibit">
+      <img src="img/git_graph_travail_special.jpg" alt="Vrai historique git — cas réel">
+    </div>
+  </div>
+  <aside class="notes">
+      <ul>
+        <li>Présentation perso</li>
+        <li>Mise au point sur ce que j'estime être le niveau cible de cette classe.
+          Du coup, survol des acquis : c'est quoi le file versioning ? c'est quoi un commit ?
+          C'est quoi « décentralisé » ? Mais sans trop se prendre la tête pour l'instant.</li>
+        <li>Objectifs de ce cours / TD : on va survoler des problèmes quotidiens, pas des trucs
+          de malade hyper exotiques, pour commencer. On va donner des outils pour se sortir de
+          ces problèmes courants. Et on va faire des remarques sur comment on pourrait les éviter
+          en premier lieu (méthodologie, mais aussi meilleurs outils).</li>
+        <li>Un truc fondamental : on fait tout à la main, parce qu'on est là pour apprendre !</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Développement solo (avant git)</h2>
+  <ul>
+    <li>Revenir en arrière
+      <div class="sub">Save-scumming, <code>fichier_test_01.c</code>, <code>Ctrl+Z</code></div>
+    </li>
+    <li>Expérimenter avec son code
+      <div class="sub">Version A / B</div>
+    </li>
+    <li>Faire des sauvegardes
+      <div class="sub">Règle des 3-2-1</div>
+    </li>
+  </ul>
+  <aside class="notes">
+      <ul>
+        <li>La grande question ! Illustrer avec des exemples, pas forcément directement du code.
+          Photoshop et ses deux niveaux de Ctrl+Z, save-scumming dans les jeux vidéos.</li>
+        <li>Rappel : git c'est surtout pour du CODE donc des fichiers texte, facilement compressibles.
+          Problème possible avec le dev moderne qui utilise beaucoup de fichiers autres
+          (par ex : ma pres PPTX, mes images, etc).</li>
+        <li>Pour faire des expériences avec son code, comment on faisait ? Sauvegarde en l'état
+          et copie dans un nouveau répertoire.</li>
+        <li>Et bien sûr, comment on faisait pour ne pas perdre tous ses projets ? Exemple la fois où
+          j'ai perdu tout mon boulot et j'ai dû le refaire la veille au soir :/</li>
+        <li>Au moins 3 copies, au moins 2 médias, au moins 1 off-site (et même comme ça, exemple de
+          l'incendie datacenter OVH à Strasbourg en 2021, ou le datacenter du gouvernement coréen en 2025).</li>
+        <li>&gt;&gt; Aujourd'hui on va se concentrer sur le dev solo</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Développement en équipe (avant git)</h2>
+  <ul>
+    <li>Gestion de la collaboration
+      <div class="sub">Partage réseau ? Marquage des fichiers ? Transfert manuel ? Chacun dans son coin ?</div>
+    </li>
+    <li>Gestion des versions déployées chez les clients
+      <div class="sub">Sauvegarde du code source envoyé et mise de côté</div>
+    </li>
+  </ul>
+  <p class="conclusion">On faisait du versioning ! Mais à la main.</p>
+  <aside class="notes">
+      <ul>
+        <li>On bosse rarement solo… sauf moi qui semble avoir passé ma carrière ainsi ?
+          L'enfer c'est les autres. Mais ne soyez pas fainéant et apprenez les bonnes méthodes
+          de travail si vous pouvez, un minimum. COMMUNIQUEZ ! PARLEZ-VOUS !</li>
+        <li>Comment gère-t-on la collaboration avec d'autres personnes ? D'un point de vue
+          purement technique / physique déjà, mais aussi au niveau organisation. Plus une ressource
+          est partagée avec des collègues, plus il faut communiquer et plus il va falloir avoir une
+          façon de travailler organisée, soutenue par des outils.</li>
+        <li>Exemple perso : je bossais seul sur Terraform, je poussais en prod direct depuis mon poste.
+          Puis Alaa est arrivé et merdouillait dans tous les sens, ça m'a appris des outils, mais les
+          outils m'ont permis de *contourner* le problème plutôt que de remettre en question ma façon
+          de travailler !</li>
+        <li>Gestion de version de logiciels : exemple de Info Partenaires où on n'avait littéralement
+          aucune idée de ce que les clients avaient, à part en utilisant la date et en retrouvant une
+          archive contenant le code des binaires livrés chez le client (notion des tags).</li>
+        <li>Bref, ce qu'on devrait comprendre après ces deux slides, c'est que git ne fait que
+          formaliser et simplifier des « solutions » plus ou moins adoptées historiquement.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Git reprend ces solutions</h2>
+  <table>
+    <tr><th>Avant</th><th>Avec git</th></tr>
+    <tr><td>Copie « Version B » du répertoire</td><td>branche</td></tr>
+    <tr><td><code>fichier_test_01.c</code>, save-scumming</td><td>commit + <code>restore</code> / <code>revert</code></td></tr>
+    <tr><td>Sauvegarde 3-2-1</td><td><code>push</code> vers un remote</td></tr>
+    <tr><td>Partage réseau, fichiers marqués</td><td>dépôt partagé, branches</td></tr>
+    <tr><td>Archive du code livré au client</td><td>tag</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>Opérations quotidiennes</h2>
+  <ul>
+    <li>Tout va bien dans le meilleur des mondes
+      <div class="sub">Le quotidien du développeur, soutenu par des méthodologies claires, ne nécessite pas d'opérations compliquées.</div>
+    </li>
+    <li>Contact avec la réalité
+      <div class="sub">Au quotidien, les erreurs arrivent, les bonnes pratiques se perdent…</div>
+    </li>
+  </ul>
+  <p class="conclusion">Profitez de l'IUT pour expérimenter, faire des erreurs et les résoudre.</p>
+  <aside class="notes">
+      <ul>
+        <li>J'ai rarement eu à me prendre la tête avec git, en 17 ans d'utilisation de SVC… pourquoi ?
+          Pratiques saines – outils modernes – périmètre bien défini – logiciels bien modularisés
+          pour éviter les interactions / conflits avec les collègues – bonne communication.</li>
+        <li>Globalement le fait de bosser seul 99% du temps a beaucoup aidé aussi, vu que les
+          difficultés surviennent généralement quand on doit collaborer :P</li>
+        <li>Le fichier qui accumule du code qui n'a rien à voir mais on n'a pas le temps/l'envie de
+          refacto pour éviter les problèmes futurs. La refacto on n'a pas le temps, c'est du luxe et
+          le manager a dit qu'il faut produire… Du coup on fait ça quand on peut, au milieu d'une
+          implémentation par exemple, et on se retrouve avec des commits fourre-tout qui font tout,
+          même le café.</li>
+        <li>Et puis un commit, on le fait quand ? Moi je voyais ça comme une sauvegarde en fin de
+          feature, ou de journée, ou de… alors que d'autres font des commits comme ils font des Ctrl+S.</li>
+        <li>Et puis dans la vraie vie d'équipe on intervient sur des fichiers partagés par toute
+          l'équipe, et machin il lit pas ses messages donc il se retrouve comme un con quand il va
+          faire ses modifs à lui, etc.</li>
+        <li>Pour s'améliorer il faut de la pratique : au boulot vous en aurez en abondance, mais pas
+          forcément de manière « horizontale ». À l'IUT vous pouvez EXPÉRIMENTER, TESTER, JOUER et
+          vous planter sans que ça soit la fin de votre job, de votre carrière, etc. Donc profitez-en !</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Gestion des fichiers suivis</h2>
+  <aside class="notes">
+      <ul>
+        <li>À marteler : un bon codeur n'assume rien — le code ne devine rien, git non plus.</li>
+        <li>D'où l'index : explicite, fichier par fichier. Pont vers .gitignore.</li>
+        <li>Quand « ça marche pas » : « qu'ai-je réellement demandé ? » d'abord.</li>
+        <li>NB : le fichier est ajouté dans l'état au moment du add. Modifié après → pas la version ajoutée
+          (correction : amend).</li>
+      </ul>
+    </aside>
+  <ul>
+    <li><code>git add</code> ajoute les fichiers désignés à l'index
+      <div class="sub">Pourquoi n'est-ce pas automatique ?</div>
+    </li>
+  </ul>
+  <p class="conclusion">Git ne devine pas : il fait précisément ce qu'on lui dit.</p>
+</section>
+
+<section>
+  <h2>Git add : fichiers non-désirés</h2>
+  <ul>
+    <li>Fichier indexé
+      <div class="sub"><code>git restore --staged fichier_a_retirer</code></div>
+      <div class="sub"><code>git reset HEAD fichier_a_retirer</code></div>
+      <div class="sub"><code>git rm --cached fichier_a_retirer</code></div>
+    </li>
+    <li>Commit fait
+      <div class="sub">Retour en arrière : <code>git reset</code></div>
+      <div class="sub">Retrait du repo : <code>git rm</code></div>
+      <div class="sub">Correction du dernier commit : <code>git commit --amend</code></div>
+    </li>
+  </ul>
+  <p class="conclusion">Laquelle choisir selon la situation ? → TD 1, exercice 1</p>
+  <aside class="notes">
+      <ul>
+        <li>HEAD = référence flottante. En TD : suffixes, refs absolues (log, reflog).</li>
+        <li>reset : --soft = garde l'index ; --mixed (défaut) = retire de l'index, fichier intact ; --hard = écrase le fichier.</li>
+        <li>Ici, les 3 commandes retirent de l'index — aucune ne touche le fichier.</li>
+        <li>Commit fait : git rm efface le fichier du disque et de l'index — mais il reste dans l'historique.
+          Des credentials livrés par erreur restent récupérables par quiconque a le repo.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Git add : fichiers non-désirés — prévention</h2>
+  <ul>
+    <li>Ponctuellement : on évite d'ajouter le fichier quand on fait un <code>git add</code></li>
+    <li>Chroniquement :
+      <ul>
+        <li>Fichiers de sortie : binaires, pdf, documentation, débogage</li>
+        <li>Secrets : tout ce qui doit être stocké à part</li>
+        <li>Configuration : fichiers d'IDE, config locale de dev…</li>
+      </ul>
+    </li>
+  </ul>
+  <p class="conclusion">Solution : <code>.gitignore</code></p>
+  <aside class="notes">
+      <ul>
+        <li>Git n'est pas chiffré : les objets sont hachés et compressés, jamais chiffrés. Tout ce qui
+          entre dans un commit est lisible en clair dans le repo (et dans l'historique, pour toujours).</li>
+        <li>La méthode ponctuelle laisse à désirer : autant mettre une convention en place. Exemple :
+          les fichiers Office temporaires (~$*.*) → un motif dans .gitignore et on n'y pense plus.</li>
+      </ul>
+    </aside>
+</section>
+
+<section>
+  <h2>Retour en arrière — Don't Panic !</h2>
+  <ul>
+    <li>Des solutions différentes selon ce qui a suivi
+      <div class="sub"><code>git add</code> → <code>commit</code> → <code>merge</code> / <code>rebase</code> → <code>push</code></div>
+      <div class="sub">Chaque étape franchie rend le retour en arrière plus délicat</div>
+    </li>
+    <li>Et selon la distance dans le temps
+      <div class="sub">Passé local → historique lointain → commit disparu</div>
+    </li>
+  </ul>
+  <p class="conclusion">Plus tôt vous le faites, plus c'est facile.</p>
+  <aside class="notes">
+      <ul>
+        <li>Le push est le point de non-retour : on touche à l'historique partagé (remote !).</li>
+        <li>Commit disparu → reflog (en TD).</li>
+        <li>Les solutions, c'est la leçon 2 (déjà écrites, en HTML !).</li>
+      </ul>
+    </aside>
+</section>
+
+</div></div>
+<button id="theme-toggle" title="Basculer clair/sombre">◖</button>
+<div class="footer">Git 201 — Leçon 1</div>
+<script src="dist/reveal.js"></script>
+<script src="dist/notes.js"></script>
+<script>
+  const btn = document.getElementById('theme-toggle');
+  function applyTheme(t) {
+    document.documentElement.classList.toggle('dark', t === 'dark');
+    btn.textContent = t === 'dark' ? '\u25D6' : '\u2600';  // ◖ lune pleine (sombre) / ☀ soleil (clair)
+  }
+  applyTheme(localStorage.getItem('git201-theme') || 'light');
+  // Synchronisation multi-fenêtres : la vue présentateur = popup avec 2 iframes
+  // chargeant chacune ce même fichier. Le clic sur le bouton écrit dans localStorage,
+  // et l'event 'storage' (déclenché chez les AUTRES documents même origine) les fait basculer.
+  window.addEventListener('storage', e => {
+    if (e.key === 'git201-theme') applyTheme(e.newValue || 'light');
+  });
+  btn.addEventListener('click', () => {
+    const t = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    localStorage.setItem('git201-theme', t);
+    applyTheme(t);
+  });
+  // Numéro de slide uniquement dans la vue présentateur (iframes receiver) —
+  // le deck projeté reste sans numéro.
+  const isReceiver = /receiver/i.test(window.location.search);
+  Reveal.initialize({ hash: true, center: false, width: 1920, height: 1024, margin: 0.06, slideNumber: isReceiver ? 'c/t' : false, plugins: [RevealNotes] });
+</script>
+</body>
+</html>
