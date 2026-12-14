@@ -9,6 +9,9 @@
 # Racine du workspace exercices. Chaque TD vit ICI, jamais dans le clone du
 # cours : on évite ainsi les repos-dans-le-repo.
 TD_HOME="${TD_HOME:-$HOME/td-git201}"
+# Racine du clone du cours, résolue par l'installateur. Sert uniquement aux
+# gardes-fous : les exercices sont dans le workspace SŒUR, jamais dans ce clone.
+TD_COURSE_ROOT="${TD_COURSE_ROOT:-}"
 
 # Où l'installateur a posé les outils (listes de tâches, prompt, etc.)
 TD_SHARE="${TD_SHARE:-$HOME/.local/share/td-git201}"
@@ -97,7 +100,7 @@ _td_sections() {
 # - anti repo-dans-repo (clone du cours)
 # - anti exercice-imbriqué (piège du mkdir en double)
 td_check() {
-  local top branch n rel depth err
+  local top branch n rel depth err repo
   # Étes-vous au bon endroit ? Racine d'un exercice connu = confirmation positive
   case "$PWD" in
     "$TD_HOME"/*)
@@ -124,45 +127,27 @@ td_check() {
     fi
     n=$(git status --porcelain 2>/dev/null | wc -l)
     echo "Modifs en cours : $n fichier(s)"
-    case "$top" in
-      *git_201*)
-        echo "⚠️  ATTENTION : vous êtes dans le clone du COURS, pas dans un exercice !"
-        echo "   Un git init ici créerait un repo dans le repo. Faites : td go <exercice>"
-        ;;
-    esac
-  else
-    # Une erreur fréquente mérite un vrai diagnostic : « dubious ownership »
-    err=$(git rev-parse --show-toplevel 2>&1 >/dev/null)
-    if printf '%s' "$err" | grep -Eiq 'dubious ownership|douteu'; then
-      echo "⚠️  Git refuse ce dépôt : « dubious ownership » (propriétaire différent du vôtre)."
-      echo "   Le dossier appartient à un autre compte (home réseau, session précédente…)."
-      # Correctif automatique — une fois pour toutes. Les entrées posées par
-      # td-env.sh sont figées à l'installation : si clone ou workspace ont
-      # bougé depuis, l'erreur revient à CHAQUE exercice, et $TD_HOME hérité
-      # du .bashrc peut pointer l'ANCIEN chemin. On soigne donc les chemins
-      # RÉELS : ce dépôt + le workspace qui le contient, déduit du nom.
-      local repo ws=""
-      repo=$(printf '%s' "$err" | sed -n "s/.*'\(.*\)'.*/\1/p" | head -1)
-      [ -n "$repo" ] || repo="$PWD"
-      case "$repo" in
-        "$TD_HOME"/*) ws="$TD_HOME" ;;
-        *)
-          case "${repo##*/}" in
-            td[0-9]*ex[0-9]*|[0-9][0-9]_[0-9][0-9]) ws="${repo%/*}" ;;
-          esac
+    if [ -n "$TD_COURSE_ROOT" ]; then
+      case "$top" in
+        "$TD_COURSE_ROOT"|"$TD_COURSE_ROOT"/*)
+          echo "⚠️  ATTENTION : vous êtes dans le clone du COURS, pas dans un exercice !"
+          echo "   Un git init ici créerait un repo dans le repo. Faites : td go <exercice>"
           ;;
       esac
-      _td_safe_add "$repo"
-      if [ -n "$ws" ]; then
-        _td_safe_add "$ws"
-        _td_safe_add "$ws/*"
-        echo "   ✓ Déclarés sûrs (git config --global --add safe.directory) :"
-        echo "     $repo"
-        echo "     $ws/*   — tous les exercices d'un coup"
-        echo "   Relancez : l'erreur a disparu."
-      else
-        echo "   ✓ Dépôt déclaré sûr : git config --global --add safe.directory \"$repo\""
+    fi
+  else
+    # Ne jamais contourner automatiquement cette protection. Si l'étudiant
+    # connaît l'origine du dépôt, Git propose une exception pour CE dépôt.
+    err=$(git rev-parse --show-toplevel 2>&1 >/dev/null || true)
+    if printf '%s' "$err" | grep -Eiq 'dubious ownership|douteu'; then
+      repo=$(printf '%s' "$err" | sed -n "s/.*'\(.*\)'.*/\1/p" | head -1)
+      echo "⚠️  Git refuse ce dépôt : « dubious ownership » (propriétaire différent du vôtre)."
+      echo "   Vérifiez d'abord qui a créé ce dépôt et pourquoi son propriétaire diffère."
+      if [ -n "$repo" ]; then
+        echo "   Si son origine est connue et fiable, ajoutez uniquement CE dépôt :"
+        echo "     git config --global --add safe.directory \"$repo\""
       fi
+      echo "   N'utilisez jamais safe.directory='*' : cela désactive la protection partout."
     else
       echo "Pas dans un dépôt git. (Répertoire courant : $PWD)"
       echo "Pour commencer un exercice : td go 1"
@@ -192,17 +177,6 @@ _td_is_exercise() {
     td[0-9]*ex[0-9]*|[0-9][0-9]_[0-9][0-9]) return 0 ;;
     *) return 1 ;;
   esac
-}
-
-# Déclare un chemin sûr (safe.directory global) s'il ne l'est pas déjà.
-# Idempotent : « td check » peut se répéter sans dupliquer les entrées.
-# Quand le joker « * » est posé (td-env.sh → git-config-clean.sh), on
-# n'ajoute plus rien : une seule entrée par dépôt, c'est le style de
-# config qu'on veut éviter (c'est lui qui encrasse la machine).
-_td_safe_add() {
-  git config --global --get-all safe.directory 2>/dev/null | grep -Fxq '*' && return 0
-  git config --global --get-all safe.directory 2>/dev/null | grep -Fxq "$1" \
-    || git config --global --add safe.directory "$1"
 }
 
 # La liste de tâches FAITE AUTORITÉ pour un exercice : d'abord la version

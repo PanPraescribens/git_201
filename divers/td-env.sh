@@ -5,11 +5,10 @@
 #     cd divers && bash td-env.sh
 #
 # Ce que fait l'installateur :
-#   0. place le workspace exercices À CÔTÉ du clone du cours (un niveau
-#      au-dessus : clone ~/git_201 → workspace ~/td-git201), jamais DANS
-#      le clone — chaque exercice y est git-inité, ce serait des repos
-#      dans le repo. Recalculé à chaque install : clone déménagé un jour ?
-#      Relancez ce script depuis son nouvel emplacement : tout se réaligne.
+#   0. place le workspace exercices À CÔTÉ du clone du cours :
+#      <dossier parent>/git_201_student_repo → <dossier parent>/td-git201.
+#      La relation est donc toujours ../td-git201 depuis le clone, jamais
+#      un chemin propre à une machine. Recalculé à chaque installation.
 #   1. copie les outils (td.sh, git-prompt.sh, complétion) dans ~/.local/share/td-git201
 #   2. git config init.defaultBranch main   (plus de warnings "master")
 #   3. ajoute un bloc idempotent dans ~/.bashrc : commande `td` + prompt avec branche
@@ -20,6 +19,8 @@
 set -e
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
+COURSE_ROOT="$(cd "$SRC/.." && pwd)"
+WORKSPACE_PARENT="$(cd "$COURSE_ROOT/.." && pwd)"
 DEST="$HOME/.local/share/td-git201"
 BASHRC="$HOME/.bashrc"
 MARK_START="# >>> td-git201 >>>"
@@ -27,9 +28,19 @@ MARK_END="# <<< td-git201 <<<"
 
 echo "=== Installation de l'environnement TD Git 201 ==="
 
-# 0. Workspace exercices À CÔTÉ du clone du cours (un niveau au-dessus de
-#    divers/), JAMAIS dans le clone. Recalculé à chaque installation.
-TD_HOME_DEF="$(dirname "$(dirname "$SRC")")/td-git201"
+# 0. Workspace exercices À CÔTÉ du clone : ../td-git201. Les chemins sont
+#    résolus au moment de l'installation pour que `td` marche depuis n'importe
+#    quel répertoire ; aucun chemin absolu n'est codé en dur dans le script.
+TD_HOME_DEF="$WORKSPACE_PARENT/td-git201"
+
+# Si le clone s'appelle lui-même td-git201, la cible serait le clone lui-même.
+# Ne surtout pas continuer : chaque exercice deviendrait un repo imbriqué.
+if [ "$TD_HOME_DEF" = "$COURSE_ROOT" ]; then
+  echo "ERREUR : le clone du cours s'appelle déjà td-git201." >&2
+  echo "Renommez son dossier (par exemple en git_201_student_repo), puis relancez." >&2
+  echo "Le workspace ../td-git201 doit être un dossier SÉPARÉ et À CÔTÉ du clone." >&2
+  exit 1
+fi
 
 # Workspace posé par une installation PRÉCÉDENTE ? Son chemin, figé dans le
 # bloc ~/.bashrc (TD_HOME), dit où il vit aujourd'hui — pratique si le clone
@@ -40,17 +51,17 @@ if [ -f "$BASHRC" ] && grep -qF "$MARK_START" "$BASHRC"; then
 fi
 if [ -n "$_td_old_ws" ] && [ -d "$_td_old_ws" ] && [ "$_td_old_ws" != "$TD_HOME_DEF" ]; then
   echo "⚠️  Workspace TD installé ailleurs : $_td_old_ws"
-  echo "   Le clone est ici : $(dirname "$SRC") — le workspace doit vivre à côté,"
+  echo "   Le clone est ici : $COURSE_ROOT — le workspace doit vivre à côté,"
   echo "   pas à l'intérieur : $TD_HOME_DEF"
   echo "   Déplacez-le pour retrouver vos exercices :"
   echo "     mv \"$_td_old_ws\" \"$TD_HOME_DEF\""
   echo
-elif [ -d "$(dirname "$SRC")/td-git201" ] \
-     && [ -n "$(ls -A "$(dirname "$SRC")/td-git201" 2>/dev/null)" ]; then
+elif [ -d "$COURSE_ROOT/td-git201" ] \
+     && [ -n "$(ls -A "$COURSE_ROOT/td-git201" 2>/dev/null)" ]; then
   echo "⚠️  Ancien workspace DANS le clone (bug corrigé) :"
-  echo "     $(dirname "$SRC")/td-git201"
+  echo "     $COURSE_ROOT/td-git201"
   echo "   Il vit désormais à côté, à : $TD_HOME_DEF"
-  echo "     mv \"$(dirname "$SRC")/td-git201\" \"$TD_HOME_DEF\""
+  echo "     mv \"$COURSE_ROOT/td-git201\" \"$TD_HOME_DEF\""
   echo
 elif [ "$TD_HOME_DEF" != "$HOME/td-git201" ] && [ -d "$HOME/td-git201" ] \
      && [ -n "$(ls -A "$HOME/td-git201" 2>/dev/null)" ]; then
@@ -107,6 +118,7 @@ cat >> "$BASHRC" << BLOC
 
 $MARK_START
 export TD_HOME="\${TD_HOME:-$TD_HOME_DEF}"
+export TD_COURSE_ROOT="\${TD_COURSE_ROOT:-$COURSE_ROOT}"
 [ -f "$DEST/td.sh" ] && source "$DEST/td.sh"
 [ -f "$DEST/git-prompt.sh" ] && source "$DEST/git-prompt.sh"
 GIT_PS1_SHOWDIRTYSTATE=1

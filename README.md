@@ -43,8 +43,27 @@ puis **ouvrez un nouveau terminal**. Vous avez alors :
 - `td todo` — revoir « que dois-je faire ? » ;
 - `td check` — où suis-je ? (dépôt ? branche ? modifs en cours ?)
 
-Vos exercices vivent dans `~/td-git201/` — **jamais dans le clone du dépôt** :
-jamais de repo dans le repo !
+Vos exercices vivent dans `../td-git201/`, **à côté du clone du cours** —
+jamais dans le clone du dépôt : jamais de repo dans le repo !
+
+```text
+<dossier contenant tout>/
+├── git_201_student_repo/   ← le clone du cours
+└── td-git201/              ← les exercices, créés par `td go`
+    ├── 01_01/
+    ├── 01_02/
+    ├── 01_03/
+    └── 02_01/
+```
+
+Le chemin est calculé depuis l'emplacement réel du clone : renommez le dossier
+`git_201_student_repo` ou déplacez-le, puis relancez `bash divers/td-env.sh`
+pour réaligner l'environnement. Ne renommez pas le clone `td-git201` : ce nom
+est réservé au workspace des exercices.
+
+Avec Git 2.46 ou plus récent, l'installation déclare une seule entrée
+`safe.directory` se terminant par `/td-git201/*` : elle couvre tous les dépôts
+d'exercices, sans désactiver la protection Git sur le reste de la machine.
 
 ## Les énoncés
 

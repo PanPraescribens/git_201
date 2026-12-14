@@ -35,8 +35,8 @@ puis **ouvrez un nouveau terminal**. Vous disposez alors de :
 - la commande `td` (menu interactif : `td`, `td go 1`, `td todo` —
   « que dois-je faire ? » —, `td check`),
 - un prompt qui affiche la branche et l'état du dépôt,
-- les exercices dans `~/td-git201/` — **jamais dans le clone du cours**
-  (on évite ainsi le repo-dans-le-repo).
+- les exercices dans `../td-git201/`, **à côté du clone du cours** — jamais
+  dans le clone (on évite ainsi le repo-dans-le-repo).
 
 ## Déroulé
 
