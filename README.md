@@ -34,6 +34,13 @@ Depuis votre clone du dépôt :
 cd divers && bash td-env.sh
 ```
 
+L'installation ne crée **jamais** `~/.bash_profile` et ne remplace aucun fichier
+de démarrage existant. Sous Linux/WSL, seul un bloc balisé est ajouté à
+`~/.bashrc`. Sous Git Bash, si Bash utilise `~/.profile`, un second bloc balisé
+y charge `~/.bashrc` ; vos autres réglages sont conservés. Les anciennes versions
+du script qui avaient créé leur `~/.bash_profile` minimal sont réparées par une
+réinstallation : ce fichier exact est déplacé vers une sauvegarde, pas supprimé.
+
 puis **ouvrez un nouveau terminal**. Vous avez alors :
 
 - `td` — le menu (tapez **un numéro**, ou `q` pour quitter) ;

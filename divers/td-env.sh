@@ -12,9 +12,10 @@
 #   1. copie les outils (td.sh, git-prompt.sh, complétion) dans ~/.local/share/td-git201
 #   2. git config init.defaultBranch main   (plus de warnings "master")
 #   3. ajoute un bloc idempotent dans ~/.bashrc : commande `td` + prompt avec branche
-#   4. sous Git Bash : crée ~/.bash_profile si absent (sinon .bashrc n'est pas lu)
+#   4. sous Git Bash seulement : si Bash lit ~/.profile, y source ~/.bashrc
+#      sans créer ~/.bash_profile ni modifier un fichier login déjà prioritaire
 #
-# Réinstallable sans risque : il ne modifie ~/.bashrc qu'entre ses marqueurs.
+# Réinstallable sans risque : il ne modifie les profils qu'entre ses marqueurs.
 
 set -e
 
@@ -23,8 +24,13 @@ COURSE_ROOT="$(cd "$SRC/.." && pwd)"
 WORKSPACE_PARENT="$(cd "$COURSE_ROOT/.." && pwd)"
 DEST="$HOME/.local/share/td-git201"
 BASHRC="$HOME/.bashrc"
+PROFILE="$HOME/.profile"
+BASH_PROFILE="$HOME/.bash_profile"
+BASH_LOGIN="$HOME/.bash_login"
 MARK_START="# >>> td-git201 >>>"
 MARK_END="# <<< td-git201 <<<"
+PROFILE_MARK_START="# >>> td-git201 Git Bash >>>"
+PROFILE_MARK_END="# <<< td-git201 Git Bash <<<"
 
 echo "=== Installation de l'environnement TD Git 201 ==="
 
@@ -131,14 +137,46 @@ $MARK_END
 BLOC
 echo "✓ bloc ajouté à $BASHRC (sauvegarde : $BASHRC.bak-td)"
 
-# 4. Git Bash : .bashrc n'est lu que si .bash_profile l'inclut
-if [ ! -f "$HOME/.bash_profile" ]; then
-  cat > "$HOME/.bash_profile" << 'BP'
-# créé par td-env.sh : sans ce fichier, Git Bash ignore ~/.bashrc
-[ -f ~/.bashrc ] && . ~/.bashrc
-BP
-  echo "✓ ~/.bash_profile créé (requis par Git Bash)"
+# 4. Répare uniquement l'artefact EXACT des anciennes versions. Le déplacer
+#    avec sauvegarde restaure l'ordre normal de Bash : .bash_profile,
+#    .bash_login, puis .profile. Un fichier personnalisé n'est jamais touché.
+_legacy_bp='# créé par td-env.sh : sans ce fichier, Git Bash ignore ~/.bashrc
+[ -f ~/.bashrc ] && . ~/.bashrc'
+if [ -f "$BASH_PROFILE" ] && [ "$(cat "$BASH_PROFILE")" = "$_legacy_bp" ]; then
+  _legacy_backup="$BASH_PROFILE.bak-td"
+  _legacy_n=1
+  while [ -e "$_legacy_backup" ]; do
+    _legacy_backup="$BASH_PROFILE.bak-td.$_legacy_n"
+    _legacy_n=$((_legacy_n + 1))
+  done
+  mv "$BASH_PROFILE" "$_legacy_backup"
+  echo "✓ Ancien ~/.bash_profile du TD archivé : $_legacy_backup"
+  echo "  ~/.profile n'est plus court-circuité."
 fi
+
+# Git Bash ne lit pas automatiquement .bashrc dans un shell login. Ne JAMAIS
+# créer .bash_profile : cela masquerait un .profile existant sous WSL/Linux.
+# Si Bash lirait naturellement .profile, on y ajoute seulement un bloc réversible.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    if [ ! -f "$BASH_PROFILE" ] && [ ! -f "$BASH_LOGIN" ]; then
+      [ -f "$PROFILE" ] && cp -f "$PROFILE" "$PROFILE.bak-td"
+      if [ -f "$PROFILE" ] && grep -qF "$PROFILE_MARK_START" "$PROFILE"; then
+        sed -i "/$PROFILE_MARK_START/,/$PROFILE_MARK_END/d" "$PROFILE"
+      fi
+      cat >> "$PROFILE" << PROFILE_BLOC
+
+$PROFILE_MARK_START
+# Git Bash : conserver .profile comme fichier login et charger aussi .bashrc.
+[ -f "\$HOME/.bashrc" ] && . "\$HOME/.bashrc"
+$PROFILE_MARK_END
+PROFILE_BLOC
+      echo "✓ ~/.profile charge ~/.bashrc (sauvegarde : $PROFILE.bak-td)"
+    else
+      echo "✓ Fichier login Bash existant conservé, sans modification."
+    fi
+    ;;
+esac
 
 echo
 echo "✅ Environnement installé dans $DEST"
