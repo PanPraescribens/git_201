@@ -9,13 +9,14 @@
 #      <dossier parent>/git_201_student_repo → <dossier parent>/td-git201.
 #      La relation est donc toujours ../td-git201 depuis le clone, jamais
 #      un chemin propre à une machine. Recalculé à chaque installation.
-#   1. copie les outils (td.sh, git-prompt.sh, complétion) dans ~/.local/share/td-git201
+#   1. copie les outils et env.sh dans ~/.local/share/td-git201
 #   2. git config init.defaultBranch main   (plus de warnings "master")
-#   3. ajoute un bloc idempotent dans ~/.bashrc : commande `td` + prompt avec branche
-#   4. sous Git Bash seulement : si Bash lit ~/.profile, y source ~/.bashrc
-#      sans créer ~/.bash_profile ni modifier un fichier login déjà prioritaire
+#   3. ajoute dans ~/.bashrc uniquement un petit bloc qui source env.sh
+#   4. sous Git Bash seulement : ajoute le même chargeur dans ~/.profile si Bash
+#      le lit, sans créer ~/.bash_profile ni modifier un fichier login prioritaire
 #
-# Réinstallable sans risque : il ne modifie les profils qu'entre ses marqueurs.
+# Réinstallable sans risque : toute la logique vit dans NOTRE env.sh ; les
+# profils de l'utilisateur ne contiennent qu'un chargeur entre marqueurs.
 
 set -e
 
@@ -98,6 +99,22 @@ if [ -f "$SRC/.git-completion.bash" ]; then
   cp -f "$SRC/.git-completion.bash" "$DEST/git-completion.bash"
 fi
 
+# Toute la logique du TD vit dans NOTRE fichier, remplacé à chaque installation.
+# Les profils de l'utilisateur ne contiendront qu'un chargeur de trois lignes.
+cat > "$DEST/env.sh" << ENV
+# Environnement TD Git 201 — régénéré par td-env.sh, ne pas éditer ici.
+export TD_HOME="\${TD_HOME:-$TD_HOME_DEF}"
+export TD_COURSE_ROOT="\${TD_COURSE_ROOT:-$COURSE_ROOT}"
+[ -f "$DEST/td.sh" ] && . "$DEST/td.sh"
+[ -f "$DEST/git-prompt.sh" ] && . "$DEST/git-prompt.sh"
+GIT_PS1_SHOWDIRTYSTATE=1
+GIT_PS1_SHOWSTASH=1
+case "\$PS1" in
+  *__git_ps1*) ;;  # Git Bash : le prompt affiche déjà la branche, on ne touche pas
+  *) PS1='\[\e[01;32m\]\u@\h\[\e[00m\]:\[\e[01;34m\]\w\[\e[00m\]\$(__git_ps1 " (%s)")\\\$ ' ;;
+esac
+ENV
+
 # 2. Config git : les nouveaux repos démarrent sur main
 git config --global init.defaultBranch main && echo "✓ init.defaultBranch = main"
 
@@ -115,7 +132,8 @@ fi
 # décrasser une machine au fil de l'eau).
 bash "$SRC/git-config-clean.sh"
 
-# 3. Bloc ~/.bashrc (idempotent : on retire l'ancien bloc avant de réécrire)
+# 3. Chargeur ~/.bashrc : l'ancien bloc complet est retiré puis remplacé par
+#    ce stub minimal. Aucune logique du TD n'est mélangée aux réglages du user.
 [ -f "$BASHRC" ] && cp -f "$BASHRC" "$BASHRC.bak-td"
 if [ -f "$BASHRC" ] && grep -qF "$MARK_START" "$BASHRC"; then
   sed -i "/$MARK_START/,/$MARK_END/d" "$BASHRC"
@@ -123,16 +141,7 @@ fi
 cat >> "$BASHRC" << BLOC
 
 $MARK_START
-export TD_HOME="\${TD_HOME:-$TD_HOME_DEF}"
-export TD_COURSE_ROOT="\${TD_COURSE_ROOT:-$COURSE_ROOT}"
-[ -f "$DEST/td.sh" ] && source "$DEST/td.sh"
-[ -f "$DEST/git-prompt.sh" ] && source "$DEST/git-prompt.sh"
-GIT_PS1_SHOWDIRTYSTATE=1
-GIT_PS1_SHOWSTASH=1
-case "\$PS1" in
-  *__git_ps1*) ;;  # Git Bash : le prompt affiche déjà la branche, on ne touche pas
-  *) PS1='\[\e[01;32m\]\u@\h\[\e[00m\]:\[\e[01;34m\]\w\[\e[00m\]\$(__git_ps1 " (%s)")\\\$ ' ;;
-esac
+[ -f "$DEST/env.sh" ] && . "$DEST/env.sh"
 $MARK_END
 BLOC
 echo "✓ bloc ajouté à $BASHRC (sauvegarde : $BASHRC.bak-td)"
@@ -167,11 +176,11 @@ case "$(uname -s)" in
       cat >> "$PROFILE" << PROFILE_BLOC
 
 $PROFILE_MARK_START
-# Git Bash : conserver .profile comme fichier login et charger aussi .bashrc.
-[ -f "\$HOME/.bashrc" ] && . "\$HOME/.bashrc"
+# Git Bash : charger uniquement l'environnement du TD, pas tout ~/.bashrc.
+[ -f "$DEST/env.sh" ] && . "$DEST/env.sh"
 $PROFILE_MARK_END
 PROFILE_BLOC
-      echo "✓ ~/.profile charge ~/.bashrc (sauvegarde : $PROFILE.bak-td)"
+      echo "✓ ~/.profile charge l'environnement TD (sauvegarde : $PROFILE.bak-td)"
     else
       echo "✓ Fichier login Bash existant conservé, sans modification."
     fi
