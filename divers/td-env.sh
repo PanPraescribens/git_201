@@ -194,3 +194,18 @@ echo "   (Clone déplacé depuis la dernière install ? Relancez ce script :"
 echo "    tout se réaligne, workspace compris.)"
 echo "   Ouvrez un nouveau terminal, ou tapez :  source ~/.bashrc"
 echo "   Ensuite :  td help"
+
+# Sign-off de l'installation : ce fichier n'existe QUE dans le dossier installé,
+# jamais dans le clone. Sa date de création prouve que tout s'est bien passé.
+# La révision suit le runtime, pas les diapositives et autres contenus du cours.
+_runtime_version=$(git -C "$COURSE_ROOT" log -1 --format=%H HEAD -- \
+  divers/td.sh divers/td-env.sh divers/git-config-clean.sh \
+  divers/git-prompt.sh divers/git-completion.bash divers/taches 2>/dev/null || true)
+if [ -n "$_runtime_version" ]; then
+  _version_tmp="$DEST/.version.tmp.$$"
+  printf '%s\n' "$_runtime_version" > "$_version_tmp"
+  mv -f "$_version_tmp" "$DEST/.version"
+  echo "   Version runtime : ${_runtime_version:0:12}"
+else
+  echo "⚠️  Version runtime indéterminée : le clone du cours est introuvable ou vide." >&2
+fi

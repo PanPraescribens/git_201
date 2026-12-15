@@ -51,6 +51,9 @@ puis **ouvrez un nouveau terminal**. Vous avez alors :
   (affiché « Cours 1 - Exercice 1 » dans le menu) ;
 - `td todo` — revoir « que dois-je faire ? » ;
 - `td check` — où suis-je ? (dépôt ? branche ? modifs en cours ?)
+- `td version` — affiche la version installée et la dernière mise à jour connue, hors ligne ;
+- `td version --check` — vérifie explicitement si une nouvelle version du TD existe ;
+- `td update` — met à jour le runtime si nécessaire, puis le recharge dans le shell courant.
 
 Vos exercices vivent dans `../td-git201/`, **à côté du clone du cours** —
 jamais dans le clone du dépôt : jamais de repo dans le repo !
@@ -73,6 +76,24 @@ est réservé au workspace des exercices.
 Avec Git 2.46 ou plus récent, l'installation déclare une seule entrée
 `safe.directory` se terminant par `/td-git201/*` : elle couvre tous les dépôts
 d'exercices, sans désactiver la protection Git sur le reste de la machine.
+
+## Mettre l'environnement à jour
+
+La version installée est le dernier commit qui modifie le **runtime** (commande
+`td`, installateur et listes de tâches), pas n'importe quel commit du cours.
+Elle est enregistrée après une installation réussie dans le fichier local
+`~/.local/share/td-git201/.version`, qui n'existe jamais dans le dépôt.
+
+`td update` commence par un `fetch`. Si seuls les supports de cours ont changé,
+il ne fait ni `pull` ni réinstallation. Si le runtime a changé, il fait un
+`git pull --ff-only`, relance l'installateur puis recharge `env.sh` dans le
+shell courant. Une divergence Git ou une erreur réseau interrompt l'opération
+sans masquer le problème ni fusionner automatiquement.
+
+Dans un shell interactif, une vérification en tâche de fond a lieu au maximum
+une fois toutes les 24 heures. Elle ne bloque pas le prompt et n'installe rien :
+un message invite simplement à lancer `td update` si nécessaire. Pour désactiver
+cette sonde : `export TD_DISABLE_UPDATE_CHECK=1`.
 
 ## Les énoncés
 

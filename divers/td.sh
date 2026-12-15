@@ -24,6 +24,144 @@ TD_TRI=$'\u25B6\uFE0E'
 TD_CR=$'\r'
 TD_LF=$'\n'
 
+# Version installée : écrite par td-env.sh uniquement après succès complet.
+_td_installed_version() {
+  local v=""
+  if [ -f "$TD_SHARE/.version" ]; then IFS= read -r v < "$TD_SHARE/.version" || true; fi
+  printf '%s' "$v"
+}
+
+# Dernier commit qui touche le RUNTIME. Les changements de cours/diapositives
+# ne changent pas cette révision et ne déclenchent donc aucune réinstallation.
+_td_runtime_version() {
+  local ref="${1:-HEAD}"
+  git -C "$TD_COURSE_ROOT" log -1 --format=%H "$ref" -- \
+    divers/td.sh divers/td-env.sh divers/git-config-clean.sh \
+    divers/git-prompt.sh divers/git-completion.bash divers/taches 2>/dev/null
+}
+
+# Ne jamais étiqueter des fichiers modifiés avec le commit propre de HEAD.
+_td_runtime_is_clean() {
+  local paths=(divers/td.sh divers/td-env.sh divers/git-config-clean.sh
+               divers/git-prompt.sh divers/git-completion.bash divers/taches)
+  git -C "$TD_COURSE_ROOT" diff --quiet -- "${paths[@]}" &&
+    git -C "$TD_COURSE_ROOT" diff --cached --quiet -- "${paths[@]}" &&
+    [ -z "$(git -C "$TD_COURSE_ROOT" ls-files --others --exclude-standard -- "${paths[@]}")" ]
+}
+
+# Cache : ligne 1 = epoch du dernier fetch, ligne 2 = révision runtime distante.
+# Écriture atomique pour qu'un autre shell ne lise jamais une ligne tronquée.
+_td_update_cache_write() {
+  local remote="$1" tmp="$TD_SHARE/.update-check.tmp.$$"
+  mkdir -p "$TD_SHARE"
+  {
+    date +%s
+    printf '%s\n' "$remote"
+  } > "$tmp" && mv -f "$tmp" "$TD_SHARE/.update-check"
+}
+
+# Fetch explicite ou appelé par la sonde de démarrage. Aucun pull ici : si le
+# runtime n'a pas changé, les fichiers du cours restent eux aussi inchangés.
+_td_refresh_update_cache() {
+  local remote previous=""
+  # Même un échec compte comme une tentative : sinon chaque nouveau terminal
+  # refait immédiatement un fetch qui échoue (VPN absent, machine hors ligne…).
+  if [ -f "$TD_SHARE/.update-check" ]; then
+    previous=$(sed -n '2p' "$TD_SHARE/.update-check")
+  fi
+  _td_update_cache_write "${previous:-UNKNOWN}"
+  [ -n "$TD_COURSE_ROOT" ] && [ -d "$TD_COURSE_ROOT/.git" ] || return 1
+  git -C "$TD_COURSE_ROOT" rev-parse --abbrev-ref '@{upstream}' >/dev/null 2>&1 || return 1
+  GIT_TERMINAL_PROMPT=0 git -C "$TD_COURSE_ROOT" fetch --quiet || return 1
+  remote=$(_td_runtime_version '@{upstream}')
+  [ -n "$remote" ] || return 1
+  _td_update_cache_write "$remote"
+}
+
+_td_version() {
+  local installed available checked
+  installed=$(_td_installed_version)
+  if [ -n "$installed" ]; then
+    printf 'Version runtime installée : %s\n' "${installed:0:12}"
+  else
+    printf 'Version runtime installée : inconnue (lancez td update)\n'
+  fi
+  printf 'Clone du cours : %s\n' "${TD_COURSE_ROOT:-inconnu}"
+  printf 'Workspace : %s\n' "$TD_HOME"
+  if [ -f "$TD_SHARE/.update-check" ]; then
+    checked=$(sed -n '1p' "$TD_SHARE/.update-check")
+    available=$(sed -n '2p' "$TD_SHARE/.update-check")
+    if [ "${#available}" -eq 40 ] && [[ ! "$available" =~ [^0-9a-f] ]]; then
+      if [ "$available" != "$installed" ]; then
+        printf 'Mise à jour disponible : %s (vérifiée le %s)\n' \
+          "${available:0:12}" "$(date -d "@$checked" '+%Y-%m-%d %H:%M' 2>/dev/null || printf '%s' "$checked")"
+        printf 'Lancez : td update\n'
+      else
+        printf 'Le runtime est à jour (vérifié le %s).\n' \
+          "$(date -d "@$checked" '+%Y-%m-%d %H:%M' 2>/dev/null || printf '%s' "$checked")"
+      fi
+    fi
+  fi
+}
+
+td_update() {
+  local installed remote
+  if ! _td_runtime_is_clean; then
+    echo "Mise à jour refusée : le runtime du clone contient des modifications non commitées." >&2
+    return 1
+  fi
+  if ! _td_refresh_update_cache; then
+    echo "Impossible de vérifier les mises à jour (clone, upstream ou réseau)." >&2
+    return 1
+  fi
+  installed=$(_td_installed_version)
+  remote=$(sed -n '2p' "$TD_SHARE/.update-check")
+  if [ -n "$installed" ] && [ "$installed" = "$remote" ]; then
+    printf 'TD runtime %s est déjà à jour. Aucune réinstallation.\n' "${installed:0:12}"
+    return 0
+  fi
+  printf 'Mise à jour du runtime : %s -> %s\n' \
+    "${installed:-inconnue}" "${remote:0:12}"
+  if ! git -C "$TD_COURSE_ROOT" pull --ff-only; then
+    echo "Mise à jour abandonnée : le pull doit pouvoir avancer sans fusion." >&2
+    return 1
+  fi
+  if ! bash "$TD_COURSE_ROOT/divers/td-env.sh"; then
+    echo "Mise à jour abandonnée : l'installateur a échoué." >&2
+    return 1
+  fi
+  # Les fichiers sont neufs, mais ce shell contient encore les anciennes
+  # fonctions. Recharger NOTRE environnement rend la nouvelle version immédiate.
+  . "$TD_SHARE/env.sh"
+  printf '✓ TD mis à jour ; le shell courant est à jour aussi.\n'
+}
+
+# Sonde de démarrage : lecture du cache à chaque shell interactif, fetch en
+# tâche de fond au maximum une fois/24 h. Le prompt n'attend jamais le réseau.
+_td_startup_update_check() {
+  case $- in *i*) ;; *) return 0 ;; esac
+  [ "${TD_DISABLE_UPDATE_CHECK:-0}" = "1" ] && return 0
+  local installed available checked now
+  installed=$(_td_installed_version)
+  if [ -f "$TD_SHARE/.update-check" ]; then
+    checked=$(sed -n '1p' "$TD_SHARE/.update-check")
+    available=$(sed -n '2p' "$TD_SHARE/.update-check")
+    if [ "${#available}" -eq 40 ] && [[ ! "$available" =~ [^0-9a-f] ]] \
+       && [ "$available" != "$installed" ]; then
+      printf 'TD Git 201 : mise à jour %s disponible — lancez td update\n' "${available:0:12}"
+    fi
+  fi
+  now=$(date +%s)
+  case "${checked:-}" in ''|*[!0-9]*) checked=0 ;; esac
+  [ $((now - checked)) -lt 86400 ] && return 0
+  (
+    local lock="$TD_SHARE/.update-check.lock"
+    if ! mkdir "$lock" 2>/dev/null; then exit 0; fi
+    trap 'rmdir "$lock" 2>/dev/null || true' EXIT
+    _td_refresh_update_cache
+  ) </dev/null >/dev/null 2>&1 &
+}
+
 _td_usage() {
   cat << 'USAGE'
 td                 — LE menu : tout est dedans (exercices par séance,
@@ -32,6 +170,9 @@ td                 — LE menu : tout est dedans (exercices par séance,
 td go <numéro>     — va dans l'exercice n°X de la whitelist (accès direct)
 td todo [numéro]   — « que dois-je faire ? » (numéro = un autre exercice)
 td check           — où suis-je ? (dépôt git ? branche ? modifs en cours ?)
+td version         — version installée et dernière mise à jour connue
+td version --check — vérifie en ligne si une nouvelle version existe
+td update          — met à jour le runtime TD si nécessaire, puis le recharge
 td help            — cette aide
 
 Les exercices vivent dans $TD_HOME (à côté du clone du cours,
@@ -387,20 +528,20 @@ td_menu_fleches() {
     *) (( TD_MENU_INIT < ns )) && s=$TD_MENU_INIT ;;
   esac
   w=1                                   # colonne des lettres = 1 caractère
-  printf '   %s↑/↓ : bouger · Entrée : valider · lettre : direct · Échap : quitter · F1 : aide%s\n' "${TD_E}[2m" "${TD_E}[0m"
+  printf '   %s↑/↓ : bouger · Entrée : valider · lettre : direct · Échap : quitter · F1 : aide%s%s\n' "${TD_E}[2m" "${TD_E}[0m" "${TD_E}[K"
   printf '%s' "${TD_E}[?25l"    # curseur masqué — restauré à CHAQUE sortie,
   while true; do                # JAMAIS de trap EXIT : td.sh est SOURCÉ
     np=0
     for (( i=0; i<${#items[@]}; i++ )); do
       case "${items[$i]}" in
-        -*)  printf '%*s%s%s%s\n' "$(( w + 2 ))" "" "${TD_E}[2;36m" "${items[$i]}" "${TD_E}[0m" ;;
+        -*)  printf '%*s%s%s%s%s\n' "$(( w + 2 ))" "" "${TD_E}[2;36m" "${items[$i]}" "${TD_E}[0m" "${TD_E}[K" ;;
         *)
           if (( np == s )); then
-            printf '%*s%s%s %s%s\n' "$w" "" "${TD_E}[1;33m" "$TD_TRI" "${items[$i]}" "${TD_E}[0m"
+            printf '%*s%s%s %s%s%s\n' "$w" "" "${TD_E}[1;33m" "$TD_TRI" "${items[$i]}" "${TD_E}[0m" "${TD_E}[K"
           elif (( np < 26 )); then
-            printf '%s  %s\n' "${ALPHA:$np:1}" "${items[$i]}"
+            printf '%s  %s%s\n' "${ALPHA:$np:1}" "${items[$i]}" "${TD_E}[K"
           else
-            printf '    %s\n' "${items[$i]}"        # au-delà de z : pas de lettre
+            printf '    %s%s\n' "${items[$i]}" "${TD_E}[K" # au-delà de z : pas de lettre
           fi
           np=$(( np + 1 ))
           ;;
@@ -536,6 +677,18 @@ td() {
     go)             shift; td_go "$@" ;;
     todo)           shift; td_todo "$@" ;;
     check|status)   td_check ;;
+    version)
+      case "${2:-}" in
+        "") _td_version ;;
+        --check)
+          if _td_refresh_update_cache; then _td_version
+          else echo "Impossible de vérifier la version distante." >&2; return 1
+          fi
+          ;;
+        *) echo "Usage : td version [--check]"; return 1 ;;
+      esac
+      ;;
+    update)         td_update ;;
     help|-h|--help) _td_usage ;;
     *)
       echo "Commande inconnue : $1"
@@ -544,3 +697,5 @@ td() {
       ;;
   esac
 }
+
+_td_startup_update_check
